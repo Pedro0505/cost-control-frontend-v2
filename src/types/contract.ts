@@ -1,16 +1,12 @@
 export type ContractKind = "PJ" | "CLT";
 
-export interface PjContractInputCreateDTO {
-    hourlyRate: number;
-    contractInitDate: string;
-    contractEndDate: string | null;
-}
+export type DeletedDataAction = "REUSE" | "DISCARD";
 
 export interface ContractResponseDTO {
     id: number;
     initDate: string;
     endDate: string | null;
-    contractType: "PJ" | "CLT";
+    contractType: ContractKind;
     hourlyRate: number | null;
     grossSalary: number | null;
     netSalary: number | null;
@@ -36,4 +32,25 @@ export interface PjContractInputCreateDTO extends BaseContractRequest {
 export interface CltContractRequest extends BaseContractRequest {
     netSalary: number;
     grossSalary: number;
+}
+
+export type SaveContractRequest =
+    | { kind: "PJ"; id?: number; body: PjContractInputCreateDTO }
+    | { kind: "CLT"; id?: number; body: CltContractRequest };
+
+export interface DeletedContractSummary {
+    id: number;
+    contractType: ContractKind;
+    initDate: string;
+    endDate: string | null;
+    incomes: number;
+    costs: number;
+}
+
+export interface DeletedContractConflict {
+    message: string;
+    status: number;
+    code: "DELETED_CONTRACT_DATA";
+    deletedContracts: DeletedContractSummary[];
+    options: DeletedDataAction[];
 }

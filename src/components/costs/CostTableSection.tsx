@@ -10,6 +10,13 @@ import { Input } from "@/shadcn/ui/input";
 import { Checkbox } from "@/shadcn/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shadcn/ui/select";
 import { Pencil, Trash2, Check, X, Loader2 } from "lucide-react";
+import { FieldError } from "@/components/forms/FieldError";
+import { getPercentageError } from "@/utils/form-utils";
+import { CostDescriptionCombobox } from "@/components/forms/CostDescriptionCombobox";
+import { refreshCostDescriptions } from "@/hooks/use-cost-descriptions";
+import { CostDescriptionSelection } from "@/types/cost-description";
+import { toCostDescriptionPayload } from "@/utils/cost-description-utils";
+import { ConfirmDialog } from "@/components/forms/ConfirmDialog";
 
 type Props = {
     year: number;
@@ -17,35 +24,52 @@ type Props = {
     onSummaryUpdate: (summary: MoneySummary) => void;
 };
 
+type EditForm = Omit<UpdateCostInput, "description" | "costDescriptionId" | "amount" | "percentage"> & {
+    amount: string;
+    percentage: string;
+};
+
+const sanitizeDecimal = (value: string) => value.replace(/[^0-9.,]/g, "");
+const toNumber = (value: string) => Number(value.replace(",", "."));
+
 export function CostTableSection({ year, month, onSummaryUpdate }: Props) {
     const { costs, loading, remove, edit } = useCosts(year, month);
     const [editingId, setEditingId] = useState<number | null>(null);
-    const [editForm, setEditForm] = useState<UpdateCostInput | null>(null);
+    const [editForm, setEditForm] = useState<EditForm | null>(null);
+    const [editDescription, setEditDescription] = useState<CostDescriptionSelection>({ id: null, name: "" });
+    const [deleting, setDeleting] = useState<Cost | null>(null);
 
     const startEdit = (cost: Cost) => {
         setEditingId(cost.id);
+        setEditDescription({ id: cost.costDescriptionId ?? null, name: cost.description });
         setEditForm({
-            description: cost.description,
             calculationType: cost.calculationType,
-            amount: cost.amount,
-
-            percentage: cost.percentage ?? 0,
+            amount: String(cost.amount ?? ""),
+            percentage: String(cost.percentage ?? ""),
             recurrent: cost.recurrent,
             paid: cost.paid,
         });
     };
 
-    const handleSave = async (id: number) => {
-        if (!editForm) return;
+    const editPercentageError = editForm?.calculationType === "PERCENTAGE"
+        ? getPercentageError(editForm.percentage)
+        : undefined;
+    const editAmountMissing = !!editForm && !(editForm.calculationType === "FIXED" ? editForm.amount : editForm.percentage).trim();
 
-        const payload = {
+    const handleSave = async (id: number) => {
+        if (!editForm || editPercentageError || editAmountMissing || !editDescription.name.trim()) return;
+
+        const payload: UpdateCostInput = {
             ...editForm,
-            percentage: editForm.calculationType === "FIXED" ? 0 : editForm.percentage
+            ...toCostDescriptionPayload(editDescription),
+            amount: toNumber(editForm.amount || "0"),
+            percentage: editForm.calculationType === "FIXED" ? 0 : toNumber(editForm.percentage || "0")
         };
 
         await edit(id, payload, (newSummary) => {
             onSummaryUpdate(newSummary);
         });
+        refreshCostDescriptions();
         setEditingId(null);
         setEditForm(null);
     };
@@ -81,9 +105,10 @@ export function CostTableSection({ year, month, onSummaryUpdate }: Props) {
                                     {editingId === cost.id && editForm ? (
                                         <>
                                             <TableCell>
-                                                <Input
-                                                    value={editForm.description}
-                                                    onChange={e => setEditForm({ ...editForm, description: e.target.value })}
+                                                <CostDescriptionCombobox
+                                                    aria-label="Descrição"
+                                                    value={editDescription}
+                                                    onChange={setEditDescription}
                                                 />
                                             </TableCell>
                                             <TableCell>
@@ -102,21 +127,22 @@ export function CostTableSection({ year, month, onSummaryUpdate }: Props) {
                                             </TableCell>
                                             <TableCell>
                                                 <Input
-                                                    type="number"
+                                                    type="text"
+                                                    inputMode="decimal"
+                                                    placeholder="0.00"
                                                     value={editForm.amount}
-                                                    onChange={e => setEditForm({ ...editForm, amount: Number(e.target.value) })}
+                                                    onChange={e => setEditForm({ ...editForm, amount: sanitizeDecimal(e.target.value) })}
                                                 />
                                             </TableCell>
                                             <TableCell>
                                                 <Input
-                                                    type="number"
+                                                    type="text"
+                                                    inputMode="decimal"
                                                     disabled={editForm.calculationType === "FIXED"}
-                                                    value={editForm.calculationType === "FIXED" ? "" : (editForm.percentage ?? 0)}
-                                                    onChange={e => {
-                                                        const val = e.target.value === "" ? 0 : Number(e.target.value);
-                                                        setEditForm({ ...editForm, percentage: val });
-                                                    }}
+                                                    value={editForm.calculationType === "FIXED" ? "" : editForm.percentage}
+                                                    onChange={e => setEditForm({ ...editForm, percentage: sanitizeDecimal(e.target.value) })}
                                                 />
+                                                <FieldError message={editPercentageError} />
                                             </TableCell>
                                             <TableCell>
                                                 <div className="flex justify-center">
@@ -129,7 +155,7 @@ export function CostTableSection({ year, month, onSummaryUpdate }: Props) {
                                                 </div>
                                             </TableCell>
                                             <TableCell className="text-right space-x-2">
-                                                <Button size="icon" variant="ghost" onClick={() => handleSave(cost.id)}>
+                                                <Button size="icon" variant="ghost" onClick={() => handleSave(cost.id)} disabled={!!editPercentageError || editAmountMissing || !editDescription.name.trim()}>
                                                     <Check className="w-4 h-4 text-green-600 dark:text-green-400" />
                                                 </Button>
                                                 <Button size="icon" variant="ghost" onClick={() => { setEditingId(null); setEditForm(null); }}>
@@ -152,7 +178,7 @@ export function CostTableSection({ year, month, onSummaryUpdate }: Props) {
                                                 <Button size="icon" variant="ghost" onClick={() => startEdit(cost)}>
                                                     <Pencil className="w-4 h-4" />
                                                 </Button>
-                                                <Button size="icon" variant="ghost" onClick={() => remove(cost.id, onSummaryUpdate)}>
+                                                <Button size="icon" variant="ghost" onClick={() => setDeleting(cost)}>
                                                     <Trash2 className="w-4 h-4 text-red-500 dark:text-red-400" />
                                                 </Button>
                                             </TableCell>
@@ -164,6 +190,24 @@ export function CostTableSection({ year, month, onSummaryUpdate }: Props) {
                     </Table>
                 </div>
             </div>
+
+            <ConfirmDialog
+                open={deleting !== null}
+                title="Excluir gasto?"
+                description="Essa ação não pode ser desfeita."
+                confirmLabel="Excluir"
+                onCancel={() => setDeleting(null)}
+                onConfirm={() => remove(deleting!.id, onSummaryUpdate).then(refreshCostDescriptions)}
+            >
+                {deleting && (
+                    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-lg bg-slate-50 dark:bg-muted/40 p-4 text-sm">
+                        <dt className="text-muted-foreground">Descrição</dt>
+                        <dd className="font-medium">{deleting.description}</dd>
+                        <dt className="text-muted-foreground">Valor</dt>
+                        <dd className="font-medium">R$ {deleting.amount.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</dd>
+                    </dl>
+                )}
+            </ConfirmDialog>
         </section>
     );
 }

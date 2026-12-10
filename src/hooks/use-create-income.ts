@@ -2,6 +2,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { CreateIncomeInput } from "@/types/income";
 import { createIncome } from "@/services/income";
+import { invalidateData } from "@/lib/data-invalidation";
 
 export function useCreateIncome() {
     const [loading, setLoading] = useState(false);
@@ -11,8 +12,7 @@ export function useCreateIncome() {
         try {
             await createIncome(data);
             toast.success("Renda cadastrada com sucesso");
-        } catch (err) {
-            console.error(err);
+            invalidateData("incomes", "costs", "financial-balance", "periods");
         } finally {
             setLoading(false);
         }

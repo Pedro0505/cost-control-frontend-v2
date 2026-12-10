@@ -6,12 +6,17 @@ export interface Cost {
     amount: number;
     percentage: number;
     description: string;
+    costDescriptionId: number;
     recurrent: boolean;
     paid: boolean;
 }
 
-export interface UpdateCostInput {
-    description: string;
+export interface CostDescriptionReference {
+    costDescriptionId?: number;
+    description?: string;
+}
+
+export interface UpdateCostInput extends CostDescriptionReference {
     calculationType: "FIXED" | "PERCENTAGE";
     amount: number;
     percentage: number;
@@ -23,10 +28,9 @@ export interface MutationCostResponse extends Cost {
     moneySummary: MoneySummary;
 }
 
-export interface CreateCostInput {
+export interface CreateCostInput extends CostDescriptionReference {
     referenceMonth: number;
     referenceYear: number;
-    description: string;
     recurrent: boolean;
     paid: boolean;
     calculationType: "FIXED" | "PERCENTAGE";
@@ -39,6 +43,7 @@ export interface CreateCostResponse {
     calculationType: string;
     amount: number;
     description: string;
+    costDescriptionId: number;
     recurrent: boolean;
     paid: boolean;
     moneySummary: MoneySummary;
@@ -50,4 +55,5 @@ export interface PreviewImportCosts {
     amount: number;
     percentage: number;
     description: string;
+    costDescriptionId: number;
 }

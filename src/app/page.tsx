@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { SummarySection } from "@/components/summary/SummarySection";
 import { MonthYearFilter } from "@/components/filters/MonthYearFilter";
 import { CreateCostSection } from "@/components/costs/CreateCostSection";
 import { CostTableSection } from "@/components/costs/CostTableSection";
 import { ManagementSection } from "@/components/management/ManagementSection";
 import { MoneySummary } from "@/types/money-summary";
+import { useDataInvalidation } from "@/lib/data-invalidation";
 
 export default function Home() {
     const [year, setYear] = useState<number>();
@@ -14,11 +15,19 @@ export default function Home() {
     const [summaryOverride, setSummaryOverride] = useState<MoneySummary | undefined>();
     const [refreshTrigger, setRefreshTrigger] = useState(0);
 
-    function handleApply(y: number, m: number) {
+    useDataInvalidation("financial-balance", () => setSummaryOverride(undefined));
+
+    const handleApply = useCallback((y: number, m: number) => {
         setYear(y);
         setMonth(m);
         setSummaryOverride(undefined);
-    }
+    }, []);
+
+    const handleClear = useCallback(() => {
+        setYear(undefined);
+        setMonth(undefined);
+        setSummaryOverride(undefined);
+    }, []);
 
     function handleCostCreated(newSummary: MoneySummary) {
         setSummaryOverride(newSummary);
@@ -30,7 +39,7 @@ export default function Home() {
             <section className="w-full border-b border-gray-200 dark:border-border">
                 <div className="max-w-7xl mx-auto px-6 py-8">
                     <div className="bg-card rounded-xl shadow-sm border px-6 py-5">
-                        <MonthYearFilter onApply={handleApply} />
+                        <MonthYearFilter applied={year && month ? { year, month } : undefined} onApply={handleApply} onClear={handleClear} />
                     </div>
                 </div>
             </section>

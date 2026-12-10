@@ -1,6 +1,6 @@
 "use client";
 
-import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from "recharts";
+import { PieChart, Pie, Cell, Tooltip, Legend } from "recharts";
 import { Loader2, PieChart as PieChartIcon } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shadcn/ui/card";
 import { useChartTheme } from "@/hooks/use-chart-theme";
@@ -85,47 +85,45 @@ export function CategoryPieChart({ data: rawData, loading }: Props) {
             </CardHeader>
             <CardContent className="pt-6 flex-1 flex flex-col justify-center">
                 <div className="w-full h-[380px]">
-                    <ResponsiveContainer width="100%" height="100%">
-                        <PieChart>
-                            <Pie
-                                data={data}
-                                dataKey="percentage"
-                                nameKey="normalizedDescription"
-                                cx="50%"
-                                cy="42%"
-                                outerRadius="55%"
-                                innerRadius="35%"
-                                paddingAngle={3}
-                                labelLine={true}
-                                label={(props: CustomLabelProps) => renderCustomLabel({ ...props, labelColor: chartTheme.label })}
-                            >
-                                {data.map((_, index) => (
-                                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                                ))}
-                            </Pie>
-                            <Tooltip
-                                formatter={(value: number | string | undefined, name: string | undefined) => {
-                                    const numVal = typeof value === "number" ? value : parseFloat(String(value ?? 0));
-                                    return [`${numVal.toFixed(2)}%`, name ?? "Categoria"];
-                                }}
-                                contentStyle={chartTheme.tooltipContent}
-                                labelStyle={chartTheme.tooltipLabel}
-                                itemStyle={chartTheme.tooltipItem}
-                            />
-                            <Legend
-                                verticalAlign="bottom"
-                                align="center"
-                                layout="horizontal"
-                                iconType="circle"
-                                wrapperStyle={{
-                                    paddingTop: "12px",
-                                    maxHeight: "80px",
-                                    overflowY: "auto",
-                                    fontSize: "12px"
-                                }}
-                            />
-                        </PieChart>
-                    </ResponsiveContainer>
+                    <PieChart responsive style={{ width: "100%", height: "100%" }}>
+                        <Pie
+                            data={data}
+                            dataKey="percentage"
+                            nameKey="normalizedDescription"
+                            cx="50%"
+                            cy="42%"
+                            outerRadius="55%"
+                            innerRadius="35%"
+                            paddingAngle={3}
+                            labelLine={true}
+                            label={(props: CustomLabelProps) => renderCustomLabel({ ...props, labelColor: chartTheme.label })}
+                        >
+                            {data.map((_, index) => (
+                                <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                            ))}
+                        </Pie>
+                        <Tooltip
+                            formatter={(value: number | string | undefined, name: string | undefined) => {
+                                const numVal = typeof value === "number" ? value : parseFloat(String(value ?? 0));
+                                return [`${numVal.toFixed(2)}%`, name ?? "Categoria"];
+                            }}
+                            contentStyle={chartTheme.tooltipContent}
+                            labelStyle={chartTheme.tooltipLabel}
+                            itemStyle={chartTheme.tooltipItem}
+                        />
+                        <Legend
+                            verticalAlign="bottom"
+                            align="center"
+                            layout="horizontal"
+                            iconType="circle"
+                            wrapperStyle={{
+                                paddingTop: "12px",
+                                maxHeight: "80px",
+                                overflowY: "auto",
+                                fontSize: "12px"
+                            }}
+                        />
+                    </PieChart>
                 </div>
             </CardContent>
         </Card>

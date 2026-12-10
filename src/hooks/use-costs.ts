@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback } from "react";
 import { getCosts, deleteCost, updateCost } from "@/services/cost";
 import { Cost, UpdateCostInput } from "@/types/cost";
 import { MoneySummary } from "@/types/money-summary";
+import { useDataInvalidation } from "@/lib/data-invalidation";
+import { getApiErrorStatus } from "@/utils/error-handler";
 
 export function useCosts(year: number, month: number) {
     const [costs, setCosts] = useState<Cost[]>([]);
@@ -20,6 +22,16 @@ export function useCosts(year: number, month: number) {
     useEffect(() => {
         fetchCosts();
     }, [fetchCosts]);
+
+    const silentRefresh = useCallback(async () => {
+        try {
+            setCosts(await getCosts(year, month, { skipErrorToast: true }));
+        } catch (error) {
+            if (getApiErrorStatus(error) === 404) setCosts([]);
+        }
+    }, [year, month]);
+
+    useDataInvalidation("costs", silentRefresh);
 
     const remove = async (id: number, onUpdate: (s: MoneySummary) => void) => {
         const response = await deleteCost(id);

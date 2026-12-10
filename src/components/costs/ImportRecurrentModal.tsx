@@ -15,7 +15,20 @@ interface SelectedPeriod {
     month: number;
 }
 
-export function ImportRecurrentModal({ onImportSuccess }: { onImportSuccess: () => void }) {
+const EMPTY_PERIOD: SelectedPeriod = { year: 0, month: 0 };
+
+const previousPeriod = ({ year, month }: SelectedPeriod): SelectedPeriod =>
+    month === 1 ? { year: year - 1, month: 12 } : { year, month: month - 1 };
+
+const periodExists = (data: AvailableYear[], period: SelectedPeriod) =>
+    data.some(y => y.availableYear === period.year && y.availableMonth.some(m => m.value === period.month));
+
+type Props = {
+    year: number;
+    month: number;
+};
+
+export function ImportRecurrentModal({ year, month }: Props) {
     const [open, setOpen] = useState(false);
     const [data, setData] = useState<AvailableYear[]>([]);
     const [source, setSource] = useState<SelectedPeriod>({ year: 0, month: 0 });
@@ -25,12 +38,25 @@ export function ImportRecurrentModal({ onImportSuccess }: { onImportSuccess: () 
     const { execute, loading: importing } = useImportCosts();
 
     useEffect(() => {
-        if (open) {
-            getAvailableFinancialPeriods().then(setData);
-        }
-    }, [open]);
+        if (!open) return;
+        const selected = { year, month };
+        setTarget(selected);
+        setSource(EMPTY_PERIOD);
+        setPreviewCosts([]);
+        getAvailableFinancialPeriods().then(response => {
+            const periods = response ?? [];
+            setData(periods);
+            const previous = previousPeriod(selected);
+            setSource(periodExists(periods, previous) ? previous : EMPTY_PERIOD);
+        });
+    }, [open, year, month]);
+
+    const isValidPeriod = (period: SelectedPeriod) => period.year > 0 && period.month >= 1 && period.month <= 12;
+    const isSameDate = source.year === target.year && source.month === target.month && source.year !== 0;
+    const canSearch = isValidPeriod(source) && isValidPeriod(target) && !isSameDate;
 
     const handleSearchSource = async () => {
+        if (!canSearch) return;
         setSearching(true);
         try {
             const response = await getPreviewRecurrentCostsForImport({
@@ -46,6 +72,7 @@ export function ImportRecurrentModal({ onImportSuccess }: { onImportSuccess: () 
     };
 
     const handleImport = async () => {
+        if (!canSearch) return;
         await execute({
             sourceReferenceYear: source.year,
             sourceReferenceMonth: source.month,
@@ -53,11 +80,8 @@ export function ImportRecurrentModal({ onImportSuccess }: { onImportSuccess: () 
             targetReferenceMonth: target.month
         });
         setOpen(false);
-        onImportSuccess();
     };
 
-    const isSameDate = source.year === target.year && source.month === target.month && source.year !== 0;
-    const canSearch = source.year > 0 && source.month > 0 && target.year > 0 && target.month > 0 && !isSameDate;
 
     return (
         <Dialog open={open} onOpenChange={setOpen}>
@@ -119,7 +143,7 @@ export function ImportRecurrentModal({ onImportSuccess }: { onImportSuccess: () 
                             </Table>
                         </div>
                         <div className="flex justify-end">
-                            <Button onClick={handleImport} disabled={importing} className="px-10">
+                            <Button onClick={handleImport} disabled={importing || !canSearch} className="px-10">
                                 {importing ? "Importando..." : "Confirmar Importação"}
                             </Button>
                         </div>

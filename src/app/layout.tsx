@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { HeaderWrapper } from "@/components/header/HeaderWrapper";
+import { AppShell } from "@/components/layout/AppShell";
 import localFont from "next/font/local";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme/ThemeProvider";
@@ -30,9 +30,8 @@ export default function RootLayout({ children }: Readonly<Props>) {
         <html lang="pt-BR" suppressHydrationWarning>
             <body className={`${geistSans.variable} ${geistMono.variable} min-h-screen bg-background text-foreground flex flex-col`}>
                 <ThemeProvider>
-                    <HeaderWrapper />
                     <ThemedToaster />
-                    <main className="flex-1 w-full bg-page-alt">{children}</main>
+                    <AppShell>{children}</AppShell>
                 </ThemeProvider>
             </body>
         </html>

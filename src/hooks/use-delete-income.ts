@@ -1,5 +1,7 @@
 import { useState } from "react";
+import { toast } from "sonner";
 import { deleteIncome } from "@/services/income";
+import { invalidateData } from "@/lib/data-invalidation";
 
 export function useDeleteIncome() {
     const [loading, setLoading] = useState(false);
@@ -8,8 +10,8 @@ export function useDeleteIncome() {
         setLoading(true);
         try {
             await deleteIncome(id);
-        } catch (error) {
-            console.error("Erro ao deletar renda:", error);
+            toast.success("Renda excluída com sucesso");
+            invalidateData("incomes", "costs", "financial-balance", "periods");
         } finally {
             setLoading(false);
         }

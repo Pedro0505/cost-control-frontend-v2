@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useCreateCost } from "@/hooks/use-create-cost";
 import { MoneySummary } from "@/types/money-summary";
 import { Button } from "@/shadcn/ui/button";
@@ -7,6 +7,18 @@ import { Label } from "@/shadcn/ui/label";
 import { Checkbox } from "@/shadcn/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shadcn/ui/select";
 import { ImportRecurrentModal } from "./ImportRecurrentModal";
+import { FieldError } from "@/components/forms/FieldError";
+import { handleFormApiError } from "@/utils/error-handler";
+import { getPercentageError } from "@/utils/form-utils";
+import { CostDescriptionCombobox } from "@/components/forms/CostDescriptionCombobox";
+import { CostDescriptionManagerDialog } from "@/components/costs/CostDescriptionManagerDialog";
+import { refreshCostDescriptions } from "@/hooks/use-cost-descriptions";
+import { CostDescriptionSelection } from "@/types/cost-description";
+import { EMPTY_COST_DESCRIPTION, toCostDescriptionPayload } from "@/utils/cost-description-utils";
+
+type CostField = "description" | "amount" | "percentage" | "referenceMonth" | "referenceYear";
+const COST_FIELDS: readonly CostField[] = ["description", "amount", "percentage", "referenceMonth", "referenceYear"];
+const COST_FIELD_ALIASES: Partial<Record<string, CostField>> = { costDescriptionId: "description" };
 
 type Props = {
     year: number;
@@ -18,7 +30,8 @@ export function CreateCostSection({ year, month, onSummaryUpdate }: Props) {
     const { execute, loading } = useCreateCost();
 
     const currentYear = new Date().getFullYear();
-    const years = Array.from({ length: 11 }, (_, i) => currentYear - 1 + i);
+    const baseYears = Array.from({ length: 11 }, (_, i) => currentYear - 1 + i);
+    const years = baseYears.includes(year) ? baseYears : [...baseYears, year].sort((a, b) => a - b);
     const months = Array.from({ length: 12 }, (_, i) => ({
         value: i + 1,
         label: new Date(0, i).toLocaleString("pt-BR", { month: "long" }),
@@ -27,7 +40,7 @@ export function CreateCostSection({ year, month, onSummaryUpdate }: Props) {
     const [form, setForm] = useState({
         referenceMonth: month,
         referenceYear: year,
-        description: "",
+        description: EMPTY_COST_DESCRIPTION as CostDescriptionSelection,
         amount: "" as string | number,
         recurrent: false,
         paid: false,
@@ -35,10 +48,19 @@ export function CreateCostSection({ year, month, onSummaryUpdate }: Props) {
         percentage: "" as string | number,
     });
 
+    useEffect(() => {
+        setForm(prev => ({ ...prev, referenceMonth: month, referenceYear: year }));
+    }, [year, month]);
+
+    const [apiErrors, setApiErrors] = useState<Partial<Record<CostField, string>>>({});
+
     const isPercentage = form.calculationType === "PERCENTAGE";
+    const percentageError = isPercentage ? getPercentageError(form.percentage.toString()) : undefined;
+    const valueError = isPercentage ? (percentageError ?? apiErrors.percentage) : apiErrors.amount;
 
     const handleValueChange = (val: string) => {
         const cleanVal = val.replace(/[^0-9.,]/g, '');
+        setApiErrors(prev => ({ ...prev, amount: undefined, percentage: undefined }));
         if (isPercentage) {
             setForm({ ...form, percentage: cleanVal, amount: "" });
         } else {
@@ -47,16 +69,27 @@ export function CreateCostSection({ year, month, onSummaryUpdate }: Props) {
     };
 
     async function handleSubmit() {
-        const response = await execute({
-            referenceMonth: form.referenceMonth,
-            referenceYear: form.referenceYear,
-            description: form.description,
-            recurrent: form.recurrent,
-            paid: form.paid,
-            calculationType: form.calculationType,
-            percentage: isPercentage ? Number(form.percentage.toString().replace(',', '.')) : 0,
-            amount: !isPercentage ? Number(form.amount.toString().replace(',', '.')) : 0,
-        });
+        if (percentageError) return;
+        setApiErrors({});
+
+        let response;
+        try {
+            response = await execute({
+                referenceMonth: form.referenceMonth,
+                referenceYear: form.referenceYear,
+                ...toCostDescriptionPayload(form.description),
+                recurrent: form.recurrent,
+                paid: form.paid,
+                calculationType: form.calculationType,
+                percentage: isPercentage ? Number(form.percentage.toString().replace(',', '.')) : 0,
+                amount: !isPercentage ? Number(form.amount.toString().replace(',', '.')) : 0,
+            });
+        } catch (error) {
+            handleFormApiError(error, COST_FIELDS, setApiErrors, COST_FIELD_ALIASES);
+            return;
+        }
+
+        refreshCostDescriptions();
 
         if (form.referenceMonth === month && form.referenceYear === year) {
             onSummaryUpdate(response.moneySummary);
@@ -64,7 +97,7 @@ export function CreateCostSection({ year, month, onSummaryUpdate }: Props) {
 
         setForm((prev) => ({
             ...prev,
-            description: "",
+            description: EMPTY_COST_DESCRIPTION,
             amount: "",
             percentage: "",
             recurrent: false,
@@ -74,19 +107,21 @@ export function CreateCostSection({ year, month, onSummaryUpdate }: Props) {
 
     return (
         <section className="w-full bg-page">
-            <div className="max-w-7xl mx-auto px-6 py-10">
-                <div className="bg-card rounded-xl shadow-sm border px-8 py-10">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10">
+                <div className="bg-card rounded-xl shadow-sm border px-4 py-8 sm:px-8 sm:py-10">
 
-                    <div className="relative flex items-center justify-center mb-10">
-                        <h2 className="text-xl font-bold text-gray-700 dark:text-slate-200">
+                    <div className="mb-10 flex flex-col items-center gap-4 xl:grid xl:grid-cols-[1fr_auto_1fr]">
+                        <div className="hidden xl:block" />
+                        <h2 className="text-center text-xl font-bold text-gray-700 dark:text-slate-200">
                             Adicionar Novo Gasto
                         </h2>
-                        <div className="absolute right-0">
-                            <ImportRecurrentModal onImportSuccess={() => window.location.reload()} />
+                        <div className="flex flex-wrap justify-center gap-2 xl:justify-end">
+                            <CostDescriptionManagerDialog />
+                            <ImportRecurrentModal year={year} month={month} />
                         </div>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-end">
+                    <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
                         <div className="md:col-span-2 space-y-2">
                             <Label>Mês</Label>
                             <Select
@@ -121,11 +156,13 @@ export function CreateCostSection({ year, month, onSummaryUpdate }: Props) {
 
                         <div className="md:col-span-4 space-y-2">
                             <Label htmlFor="description">Descrição</Label>
-                            <Input
+                            <CostDescriptionCombobox
                                 id="description"
                                 value={form.description}
-                                onChange={(e) => setForm({ ...form, description: e.target.value })}
+                                invalid={!!apiErrors.description}
+                                onChange={(description) => { setForm(prev => ({ ...prev, description })); setApiErrors(prev => ({ ...prev, description: undefined })); }}
                             />
+                            <FieldError message={apiErrors.description} />
                         </div>
 
                         <div className="md:col-span-2 space-y-2">
@@ -150,6 +187,7 @@ export function CreateCostSection({ year, month, onSummaryUpdate }: Props) {
                                 value={isPercentage ? form.percentage : form.amount}
                                 onChange={(e) => handleValueChange(e.target.value)}
                             />
+                            <FieldError message={valueError} />
                         </div>
 
                         <div className="md:col-span-12 flex justify-center gap-10 py-4">
@@ -175,7 +213,7 @@ export function CreateCostSection({ year, month, onSummaryUpdate }: Props) {
                     <div className="flex justify-center mt-6">
                         <Button
                             onClick={handleSubmit}
-                            disabled={loading || !form.description || (!form.amount && !form.percentage)}
+                            disabled={loading || !form.description.name.trim() || (!form.amount && !form.percentage) || !!percentageError}
                             className="px-20 py-6 text-base font-bold"
                         >
                             {loading ? "Salvando..." : "Adicionar Gasto"}

@@ -50,6 +50,12 @@ module.exports = {
   				DEFAULT: 'hsl(var(--page))',
   				alt: 'hsl(var(--page-alt))'
   			},
+  			chrome: {
+  				DEFAULT: 'hsl(var(--chrome))',
+  				border: 'hsl(var(--chrome-border))',
+  				active: 'hsl(var(--chrome-active))',
+  				hover: 'hsl(var(--chrome-hover))'
+  			},
   			border: 'hsl(var(--border))',
   			input: 'hsl(var(--input))',
   			ring: 'hsl(var(--ring))',

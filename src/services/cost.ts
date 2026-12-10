@@ -12,12 +12,12 @@ import { ImportCostRecurrentInputDTO } from "@/types/cost-import";
 export async function createCost(
     input: CreateCostInput
 ): Promise<CreateCostResponse> {
-    const { data } = await api.post<CreateCostResponse>("/cost", input);
+    const { data } = await api.post<CreateCostResponse>("/cost", input, { skipErrorToast: true });
     return data;
 }
 
-export async function getCosts(year: number, month: number): Promise<Cost[]> {
-    const { data } = await api.get<Cost[]>(`/cost?year=${year}&month=${month}`);
+export async function getCosts(year: number, month: number, options: { skipErrorToast?: boolean } = {}): Promise<Cost[]> {
+    const { data } = await api.get<Cost[]>(`/cost?year=${year}&month=${month}`, { skipErrorToast: options.skipErrorToast });
     return data;
 }
 
@@ -47,4 +47,4 @@ export async function getPreviewRecurrentCostsForImport({
     });
 
     return data;
-}
+}

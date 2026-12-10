@@ -9,7 +9,6 @@ import {
     CartesianGrid,
     Tooltip,
     Legend,
-    ResponsiveContainer,
 } from "recharts";
 import { Loader2, XCircle } from "lucide-react";
 import { useChartTheme } from "@/hooks/use-chart-theme";
@@ -80,56 +79,54 @@ export function EvolutionLineChart({ data, categories, loading }: Props) {
                 </button>
             )}
 
-            <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={data} margin={{ top: 20, right: 30, left: 0, bottom: 10 }}>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={chartTheme.grid} />
-                    <XAxis
-                        dataKey="dateLabel"
-                        axisLine={false}
-                        tickLine={false}
-                        tick={{ fill: chartTheme.axis, fontSize: 12 }}
-                        dy={10}
-                    />
-                    <YAxis
-                        axisLine={false}
-                        tickLine={false}
-                        tick={{ fill: chartTheme.axis, fontSize: 12 }}
-                        tickFormatter={(value: number) =>
-                            value.toLocaleString("pt-BR", { notation: "compact", style: "currency", currency: "BRL", maximumFractionDigits: 0 })
-                        }
-                        width={80}
-                    />
-                    <Tooltip content={(p) => <CustomTooltip {...p} />} cursor={{ stroke: chartTheme.cursor, strokeWidth: 1, strokeDasharray: "4 4" }} />
-                    <Legend
-                        verticalAlign="top"
-                        height={36}
-                        iconType="circle"
-                        onClick={(e) => handleLegendClick(e as LegendClickData)}
-                        wrapperStyle={{ paddingTop: "0px", paddingBottom: "20px", cursor: "pointer", userSelect: "none" }}
-                    />
-                    {categories.map((category, index) => {
-                        const isFiltered = activeCategories.length > 0;
-                        const isSelected = activeCategories.includes(category);
-                        const opacity = !isFiltered || isSelected ? 1 : 0.1;
+            <LineChart responsive style={{ width: "100%", height: "100%" }} data={data} margin={{ top: 20, right: 30, left: 0, bottom: 10 }}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={chartTheme.grid} />
+                <XAxis
+                    dataKey="dateLabel"
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fill: chartTheme.axis, fontSize: 12 }}
+                    dy={10}
+                />
+                <YAxis
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fill: chartTheme.axis, fontSize: 12 }}
+                    tickFormatter={(value: number) =>
+                        value.toLocaleString("pt-BR", { notation: "compact", style: "currency", currency: "BRL", maximumFractionDigits: 0 })
+                    }
+                    width={80}
+                />
+                <Tooltip content={(p) => <CustomTooltip {...p} />} cursor={{ stroke: chartTheme.cursor, strokeWidth: 1, strokeDasharray: "4 4" }} />
+                <Legend
+                    verticalAlign="top"
+                    height={36}
+                    iconType="circle"
+                    onClick={(e) => handleLegendClick(e as LegendClickData)}
+                    wrapperStyle={{ paddingTop: "0px", paddingBottom: "20px", cursor: "pointer", userSelect: "none" }}
+                />
+                {categories.map((category, index) => {
+                    const isFiltered = activeCategories.length > 0;
+                    const isSelected = activeCategories.includes(category);
+                    const opacity = !isFiltered || isSelected ? 1 : 0.1;
 
-                        return (
-                            <Line
-                                key={category}
-                                type="monotone"
-                                dataKey={(point: EvolutionChartPoint) => point[category]}
-                                name={category}
-                                stroke={CHART_COLORS[index % CHART_COLORS.length]}
-                                strokeWidth={isSelected ? 4 : 2}
-                                strokeOpacity={opacity}
-                                dot={isSelected || !isFiltered ? { r: 3, fill: chartTheme.dotFill, strokeWidth: 2, stroke: CHART_COLORS[index % CHART_COLORS.length] } : false}
-                                activeDot={isSelected || !isFiltered ? { r: 5, strokeWidth: 0, fill: CHART_COLORS[index % CHART_COLORS.length] } : false}
-                                connectNulls
-                                animationDuration={400}
-                            />
-                        );
-                    })}
-                </LineChart>
-            </ResponsiveContainer>
+                    return (
+                        <Line
+                            key={category}
+                            type="monotone"
+                            dataKey={(point: EvolutionChartPoint) => point[category]}
+                            name={category}
+                            stroke={CHART_COLORS[index % CHART_COLORS.length]}
+                            strokeWidth={isSelected ? 4 : 2}
+                            strokeOpacity={opacity}
+                            dot={isSelected || !isFiltered ? { r: 3, fill: chartTheme.dotFill, strokeWidth: 2, stroke: CHART_COLORS[index % CHART_COLORS.length] } : false}
+                            activeDot={isSelected || !isFiltered ? { r: 5, strokeWidth: 0, fill: CHART_COLORS[index % CHART_COLORS.length] } : false}
+                            connectNulls
+                            animationDuration={400}
+                        />
+                    );
+                })}
+            </LineChart>
         </div>
     );
 }

@@ -9,29 +9,68 @@ import { Label } from "@/shadcn/ui/label";
 import { Loader2, Lock, Mail, User } from "lucide-react";
 import { toast } from "sonner";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { FieldError } from "@/components/forms/FieldError";
+import { handleFormApiError } from "@/utils/error-handler";
+import { EMAIL_REGEX } from "@/utils/form-utils";
+
+type AuthField = "username" | "email" | "password";
+type AuthErrors = Partial<Record<AuthField, string>>;
+
+const AUTH_FIELDS: readonly AuthField[] = ["username", "email", "password"];
+const MIN_PASSWORD_LENGTH = 6;
 
 export default function AuthPage() {
     const [isLogin, setIsLogin] = useState(true);
     const [username, setUsername] = useState("");
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
+    const [errors, setErrors] = useState<AuthErrors>({});
     const { login, register, loading } = useAuth();
+
+    const clearError = (field: AuthField) => setErrors(prev => ({ ...prev, [field]: undefined }));
+
+    const validate = (): AuthErrors => {
+        const result: AuthErrors = {};
+
+        if (!email.trim()) result.email = "Informe o e-mail.";
+        else if (!isLogin && !EMAIL_REGEX.test(email.trim())) result.email = "Informe um e-mail válido.";
+
+        if (!password) result.password = "Informe a senha.";
+        else if (!isLogin && password.length < MIN_PASSWORD_LENGTH) {
+            result.password = `A senha deve ter no mínimo ${MIN_PASSWORD_LENGTH} caracteres.`;
+        }
+
+        if (!isLogin && !username.trim()) result.username = "Informe o nome de usuário.";
+
+        return result;
+    };
 
     const handleSubmit = async (e: FormEvent) => {
         e.preventDefault();
 
-        if (isLogin) {
-            if (!email || !password) return;
-            await login({ email, password });
-        } else {
-            if (!username || !email || !password) return;
-            const success = await register({ username, email, password });
-            if (success) {
-                toast.success("Conta criada com sucesso! Faça login para continuar.");
-                setIsLogin(true);
-                setPassword("");
+        const validation = validate();
+        setErrors(validation);
+        if (Object.keys(validation).length > 0) return;
+
+        try {
+            if (isLogin) {
+                await login({ email: email.trim(), password });
+            } else {
+                const success = await register({ username: username.trim(), email: email.trim(), password });
+                if (success) {
+                    toast.success("Conta criada com sucesso! Faça login para continuar.");
+                    setIsLogin(true);
+                    setPassword("");
+                }
             }
+        } catch (error) {
+            handleFormApiError(error, AUTH_FIELDS, setErrors);
         }
+    };
+
+    const toggleMode = () => {
+        setIsLogin(!isLogin);
+        setErrors({});
     };
 
     return (
@@ -50,7 +89,7 @@ export default function AuthPage() {
                 </CardHeader>
 
                 <CardContent className="pt-6">
-                    <form onSubmit={handleSubmit} className="space-y-4">
+                    <form onSubmit={handleSubmit} className="space-y-4" noValidate>
                         {!isLogin && (
                             <div className="space-y-2">
                                 <Label htmlFor="username">Nome de usuário</Label>
@@ -61,11 +100,12 @@ export default function AuthPage() {
                                         type="text"
                                         placeholder="seu_usuario"
                                         value={username}
-                                        onChange={(e) => setUsername(e.target.value)}
+                                        onChange={(e) => { setUsername(e.target.value); clearError("username"); }}
                                         className="pl-9"
-                                        required={!isLogin}
+                                        aria-invalid={!!errors.username}
                                     />
                                 </div>
+                                <FieldError message={errors.username} />
                             </div>
                         )}
 
@@ -78,11 +118,12 @@ export default function AuthPage() {
                                     type="email"
                                     placeholder="seu@email.com"
                                     value={email}
-                                    onChange={(e) => setEmail(e.target.value)}
+                                    onChange={(e) => { setEmail(e.target.value); clearError("email"); }}
                                     className="pl-9"
-                                    required
+                                    aria-invalid={!!errors.email}
                                 />
                             </div>
+                            <FieldError message={errors.email} />
                         </div>
 
                         <div className="space-y-2">
@@ -94,11 +135,16 @@ export default function AuthPage() {
                                     type="password"
                                     placeholder="••••••••"
                                     value={password}
-                                    onChange={(e) => setPassword(e.target.value)}
+                                    onChange={(e) => { setPassword(e.target.value); clearError("password"); }}
                                     className="pl-9"
-                                    required
+                                    aria-invalid={!!errors.password}
                                 />
                             </div>
+                            {errors.password ? (
+                                <FieldError message={errors.password} />
+                            ) : !isLogin ? (
+                                <p className="text-xs text-muted-foreground">Mínimo de {MIN_PASSWORD_LENGTH} caracteres.</p>
+                            ) : null}
                         </div>
 
                         <Button
@@ -119,7 +165,7 @@ export default function AuthPage() {
                     <div className="mt-6 text-center">
                         <button
                             type="button"
-                            onClick={() => setIsLogin(!isLogin)}
+                            onClick={toggleMode}
                             className="text-sm text-indigo-600 dark:text-indigo-400 hover:underline font-medium"
                         >
                             {isLogin

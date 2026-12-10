@@ -1,6 +1,6 @@
 "use client";
 
-import { PieChart, Pie, ResponsiveContainer, Tooltip } from "recharts";
+import { PieChart, Pie, Tooltip } from "recharts";
 import { NameType, ValueType, Formatter } from "recharts/types/component/DefaultTooltipContent";
 import { ChartData } from "@/types/expense-graph";
 import { Loader2 } from "lucide-react";
@@ -45,25 +45,23 @@ export function ExpenseTypeChart({ chartData, loading }: Props) {
 
     return (
         <div className="h-[280px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                    <Pie
-                        data={formattedData}
-                        cx="50%"
-                        cy="50%"
-                        innerRadius={70}
-                        outerRadius={90}
-                        paddingAngle={4}
-                        dataKey="value"
-                        nameKey="name"
-                        stroke="none"
-                    />
-                    <Tooltip
-                        contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }}
-                        formatter={currencyFormatter}
-                    />
-                </PieChart>
-            </ResponsiveContainer>
+            <PieChart responsive style={{ width: "100%", height: "100%" }}>
+                <Pie
+                    data={formattedData}
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={70}
+                    outerRadius={90}
+                    paddingAngle={4}
+                    dataKey="value"
+                    nameKey="name"
+                    stroke="none"
+                />
+                <Tooltip
+                    contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }}
+                    formatter={currencyFormatter}
+                />
+            </PieChart>
         </div>
     );
 }

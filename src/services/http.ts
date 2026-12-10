@@ -1,10 +1,13 @@
-import axios from "axios";
+import axios, { AxiosError } from "axios";
 import Cookies from "js-cookie";
-import { handleApiError } from "@/utils/error-handler";
+import { handleApiError, isDeletedContractConflict } from "@/utils/error-handler";
+import "@/types/axios";
 
 export const api = axios.create({
     baseURL: process.env.NEXT_PUBLIC_API_URL + "/api/v2"
 });
+
+const PUBLIC_AUTH_PATHS = ["/auth/login", "/auth/register"];
 
 api.interceptors.request.use((config) => {
     const token = Cookies.get("auth_token");
@@ -16,12 +19,18 @@ api.interceptors.request.use((config) => {
 
 api.interceptors.response.use(
     (response) => response,
-    (error) => {
-        if (error.response?.status === 401 && typeof window !== "undefined") {
+    (error: AxiosError) => {
+        const isPublicAuthRequest = PUBLIC_AUTH_PATHS.some(path => error.config?.url?.startsWith(path));
+
+        if (error.response?.status === 401 && !isPublicAuthRequest && typeof window !== "undefined") {
             Cookies.remove("auth_token");
             window.location.href = "/login";
         }
-        handleApiError(error);
+
+        if (!error.config?.skipErrorToast && !isDeletedContractConflict(error)) {
+            handleApiError(error);
+        }
+
         return Promise.reject(error);
     }
 );
