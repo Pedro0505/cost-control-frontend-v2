@@ -76,7 +76,7 @@ function EvolutionTooltip({ row, data, keys, hidden, colorFor }: {
                 ))}
             </div>
             <div className="mt-2 space-y-1 border-t border-slate-100 dark:border-border pt-2 tabular-nums">
-                <div className="flex justify-between gap-3"><span className="text-muted-foreground">Total de custos</span><span className="font-semibold">{formatCurrency(month.totalCost)}</span></div>
+                <div className="flex justify-between gap-3"><span className="text-muted-foreground">Seus gastos</span><span className="font-semibold">{formatCurrency(month.totalCost)}</span></div>
                 <div className="flex justify-between gap-3"><span className="text-muted-foreground">Renda</span><span className="font-semibold" style={{ color: INCOME_COLOR }}>{formatCurrency(month.totalIncome)}</span></div>
                 <div className="flex justify-between gap-3"><span className="text-muted-foreground">Comprometimento</span><span className="font-semibold">{formatPercent(month.incomeCommitmentPercentage)}</span></div>
             </div>

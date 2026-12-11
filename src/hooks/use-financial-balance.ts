@@ -7,7 +7,7 @@ import { useDataInvalidation } from "@/lib/data-invalidation";
 import { getApiErrorStatus } from "@/utils/error-handler";
 
 const EMPTY_BALANCE: BalanceSummary = {
-    moneySummary: { income: 0, expense: 0, balance: 0 },
+    moneySummary: { income: 0, expense: 0, balance: 0, ownExpense: 0, receivable: 0, receivablePending: 0, projectedBalance: 0 },
     costs: []
 };
 

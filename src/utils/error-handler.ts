@@ -88,7 +88,10 @@ export const extractFormApiErrors = <F extends string>(
     let unmapped = false;
 
     for (const [field, fieldMessage] of Object.entries(parsed)) {
-        const target = (fields as readonly string[]).includes(field) ? (field as F) : aliases[field];
+        const baseField = field.split(/[.[]/)[0];
+        const target = (fields as readonly string[]).includes(field)
+            ? (field as F)
+            : aliases[field] ?? ((fields as readonly string[]).includes(baseField) ? (baseField as F) : aliases[baseField]);
         if (target) {
             fieldErrors[target] = fieldMessage;
         } else {

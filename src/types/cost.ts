@@ -1,4 +1,5 @@
 import { MoneySummary } from "@/types/money-summary";
+import { CostShare, CostShareInput } from "@/types/cost-share";
 
 export interface Cost {
     id: number;
@@ -9,6 +10,10 @@ export interface Cost {
     costDescriptionId: number;
     recurrent: boolean;
     paid: boolean;
+    sharedAmount: number;
+    ownAmount: number;
+    pendingReimbursement: number;
+    shares: CostShare[];
 }
 
 export interface CostDescriptionReference {
@@ -22,9 +27,11 @@ export interface UpdateCostInput extends CostDescriptionReference {
     percentage: number;
     recurrent: boolean;
     paid: boolean;
+    shares?: CostShareInput[] | null;
 }
 
-export interface MutationCostResponse extends Cost {
+export interface MutationCostResponse extends Omit<Cost, "pendingReimbursement"> {
+    pendingReimbursement?: number;
     moneySummary: MoneySummary;
 }
 
@@ -36,6 +43,7 @@ export interface CreateCostInput extends CostDescriptionReference {
     calculationType: "FIXED" | "PERCENTAGE";
     percentage: number;
     amount: number;
+    shares?: CostShareInput[];
 }
 
 export interface CreateCostResponse {
@@ -46,6 +54,9 @@ export interface CreateCostResponse {
     costDescriptionId: number;
     recurrent: boolean;
     paid: boolean;
+    sharedAmount: number;
+    ownAmount: number;
+    shares: CostShare[];
     moneySummary: MoneySummary;
 }
 
@@ -56,4 +67,10 @@ export interface PreviewImportCosts {
     percentage: number;
     description: string;
     costDescriptionId: number;
+    sharedAmount: number;
 }
+
+export const calculationTypeLabels: Record<Cost["calculationType"], string> = {
+    FIXED: "Fixo",
+    PERCENTAGE: "Percentual",
+};

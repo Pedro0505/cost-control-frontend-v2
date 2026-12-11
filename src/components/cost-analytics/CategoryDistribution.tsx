@@ -142,7 +142,7 @@ export function CategoryDistribution({ data, loading, error, onRetry, colorFor, 
                         />
                     </PieChart>
                     <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-                        <span className="text-xs text-muted-foreground">Total</span>
+                        <span className="text-xs text-muted-foreground">Seus gastos</span>
                         <span className="text-lg font-bold tabular-nums text-slate-800 dark:text-slate-100">
                             {formatCurrency(data.totalCost)}
                         </span>

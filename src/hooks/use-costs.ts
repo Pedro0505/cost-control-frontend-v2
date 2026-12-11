@@ -4,6 +4,7 @@ import { Cost, UpdateCostInput } from "@/types/cost";
 import { MoneySummary } from "@/types/money-summary";
 import { useDataInvalidation } from "@/lib/data-invalidation";
 import { getApiErrorStatus } from "@/utils/error-handler";
+import { pendingOf } from "@/utils/cost-share-utils";
 
 export function useCosts(year: number, month: number) {
     const [costs, setCosts] = useState<Cost[]>([]);
@@ -41,8 +42,10 @@ export function useCosts(year: number, month: number) {
 
     const edit = async (id: number, data: UpdateCostInput, onUpdate: (s: MoneySummary) => void) => {
         const response = await updateCost(id, data);
-        setCosts((prev) => prev.map((c) => (c.id === id ? response : c)));
-        onUpdate(response.moneySummary);
+        const { moneySummary, ...updated } = response;
+        const cost: Cost = { ...updated, pendingReimbursement: updated.pendingReimbursement ?? pendingOf(updated.shares) };
+        setCosts((prev) => prev.map((c) => (c.id === id ? cost : c)));
+        onUpdate(moneySummary);
     };
 
     return { costs, loading, remove, edit, refresh: fetchCosts };

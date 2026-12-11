@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { CalendarDays, CalendarRange, PieChart } from "lucide-react";
+import { CalendarDays, CalendarRange, Info, PieChart } from "lucide-react";
 import { Card } from "@/shadcn/ui/card";
 import { MonthPicker, PeriodPicker, PeriodPreset } from "@/components/cost-analytics/AnalyticsControls";
 import { MonthKpiCards } from "@/components/cost-analytics/MonthKpiCards";
@@ -17,7 +17,7 @@ import {
     useCategoryEvolution
 } from "@/hooks/use-cost-analytics";
 import { AnalyticsPeriod, SelectedCategory, YearMonth } from "@/types/cost-analytics";
-import { createCategoryColorResolver, currentYearMonth, presetPeriod } from "@/utils/cost-analytics-utils";
+import { createCategoryColorResolver, currentYearMonth, pickDefaultMonth, presetPeriod } from "@/utils/cost-analytics-utils";
 
 export default function CostAnalyticsPage() {
     const { months, loading: loadingMonths } = useAvailableAnalyticsMonths();
@@ -28,14 +28,14 @@ export default function CostAnalyticsPage() {
     const [top, setTop] = useState(8);
     const [selectedCategory, setSelectedCategory] = useState<SelectedCategory | null>(null);
 
-    const selectedMonth = pickedMonth ?? months[0] ?? null;
-    const latestMonth = months[0];
+    const defaultMonth = useMemo(() => pickDefaultMonth(months), [months]);
+    const selectedMonth = pickedMonth ?? defaultMonth;
 
     const period = useMemo<AnalyticsPeriod | null>(() => {
         if (loadingMonths) return null;
         if (preset === "custom") return customPeriod;
-        return presetPeriod(latestMonth ?? currentYearMonth(), preset);
-    }, [loadingMonths, preset, customPeriod, latestMonth]);
+        return presetPeriod(defaultMonth ?? currentYearMonth(), preset);
+    }, [loadingMonths, preset, customPeriod, defaultMonth]);
 
     const breakdown = useCategoryBreakdown(selectedMonth);
     const comparison = useCategoryComparison(selectedMonth, base);
@@ -63,6 +63,11 @@ export default function CostAnalyticsPage() {
                         Análise de Custos
                     </h1>
                     <p className="text-sm text-muted-foreground">Para onde vai o seu dinheiro, por categoria.</p>
+                    <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
+                        <Info className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        Valores consideram apenas a sua parte, descontando o que outras pessoas vão te devolver.
+                        Por isso podem ser menores que o total pago mostrado no Dashboard.
+                    </p>
                 </div>
 
                 <Card className="grid gap-6 rounded-2xl border-slate-100 dark:border-border p-4 shadow-sm sm:p-6 md:grid-cols-2">

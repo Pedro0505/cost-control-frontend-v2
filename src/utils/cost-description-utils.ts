@@ -1,4 +1,10 @@
-import { CostDescription, CostDescriptionSelection } from "@/types/cost-description";
+import { CostDescriptionSelection } from "@/types/cost-description";
+
+export interface CatalogEntry {
+    id: number;
+    name: string;
+    usageCount: number;
+}
 
 export const cleanCostDescriptionName = (name: string): string => name.trim().replace(/\s+/g, " ");
 
@@ -8,25 +14,25 @@ export const normalizeCostDescriptionName = (name: string): string =>
 const foldForSearch = (value: string): string =>
     normalizeCostDescriptionName(value).normalize("NFD").replace(/[̀-ͯ]/g, "");
 
-export const filterCostDescriptions = (items: CostDescription[], query: string): CostDescription[] => {
+export const filterCostDescriptions = <T extends CatalogEntry>(items: T[], query: string): T[] => {
     const folded = foldForSearch(query);
     if (!folded) return items;
     return items.filter(item => foldForSearch(item.name).includes(folded));
 };
 
-export const findEquivalentCostDescription = (
-    items: CostDescription[],
+export const findEquivalentCostDescription = <T extends CatalogEntry>(
+    items: T[],
     name: string
-): CostDescription | undefined => {
+): T | undefined => {
     const normalized = normalizeCostDescriptionName(name);
     if (!normalized) return undefined;
     return items.find(item => normalizeCostDescriptionName(item.name) === normalized);
 };
 
-export const sortCostDescriptions = (items: CostDescription[]): CostDescription[] =>
+export const sortCostDescriptions = <T extends CatalogEntry>(items: T[]): T[] =>
     [...items].sort((a, b) => b.usageCount - a.usageCount || a.name.localeCompare(b.name, "pt-BR"));
 
-export const upsertCostDescription = (items: CostDescription[], item: CostDescription): CostDescription[] =>
+export const upsertCostDescription = <T extends CatalogEntry>(items: T[], item: T): T[] =>
     sortCostDescriptions([...items.filter(existing => existing.id !== item.id), item]);
 
 export const toCostDescriptionPayload = (

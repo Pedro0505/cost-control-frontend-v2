@@ -80,9 +80,10 @@ export function MonthKpiCards({ data, loading, error, onRetry }: Props) {
     return (
         <div className={cn("grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6 transition-opacity", loading && "opacity-60")}>
             <Kpi
-                title="Total de custos"
+                title="Seus gastos"
                 icon={<TrendingDown className="h-4 w-4 text-red-500" />}
                 value={formatCurrency(data.totalCost)}
+                detail="Só a sua parte dos custos"
             />
             <Kpi
                 title="Renda do mês"

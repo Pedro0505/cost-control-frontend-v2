@@ -1,3 +1,4 @@
+import { calculationTypeLabels } from "@/types/cost";
 import { useEffect, useState } from "react";
 import { useCreateCost } from "@/hooks/use-create-cost";
 import { MoneySummary } from "@/types/money-summary";
@@ -15,9 +16,15 @@ import { CostDescriptionManagerDialog } from "@/components/costs/CostDescription
 import { refreshCostDescriptions } from "@/hooks/use-cost-descriptions";
 import { CostDescriptionSelection } from "@/types/cost-description";
 import { EMPTY_COST_DESCRIPTION, toCostDescriptionPayload } from "@/utils/cost-description-utils";
+import { CostSharesSection } from "@/components/costs/CostSharesSection";
+import { useCostSharesForm } from "@/hooks/use-cost-shares-form";
+import { refreshCostSharePeople } from "@/hooks/use-cost-share-people";
+import { CostSharePersonManagerDialog } from "@/components/costs/CostSharePersonManagerDialog";
+import { resolveCostAmounts, toSharesPayload, validateShares } from "@/utils/cost-share-utils";
+import { fromCents } from "@/utils/currency-utils";
 
-type CostField = "description" | "amount" | "percentage" | "referenceMonth" | "referenceYear";
-const COST_FIELDS: readonly CostField[] = ["description", "amount", "percentage", "referenceMonth", "referenceYear"];
+type CostField = "description" | "amount" | "percentage" | "referenceMonth" | "referenceYear" | "shares";
+const COST_FIELDS: readonly CostField[] = ["description", "amount", "percentage", "referenceMonth", "referenceYear", "shares"];
 const COST_FIELD_ALIASES: Partial<Record<string, CostField>> = { costDescriptionId: "description" };
 
 type Props = {
@@ -28,6 +35,7 @@ type Props = {
 
 export function CreateCostSection({ year, month, onSummaryUpdate }: Props) {
     const { execute, loading } = useCreateCost();
+    const shares = useCostSharesForm();
 
     const currentYear = new Date().getFullYear();
     const baseYears = Array.from({ length: 11 }, (_, i) => currentYear - 1 + i);
@@ -57,6 +65,9 @@ export function CreateCostSection({ year, month, onSummaryUpdate }: Props) {
     const isPercentage = form.calculationType === "PERCENTAGE";
     const percentageError = isPercentage ? getPercentageError(form.percentage.toString()) : undefined;
     const valueError = isPercentage ? (percentageError ?? apiErrors.percentage) : apiErrors.amount;
+    const ownMode = !isPercentage && shares.mode === "OWN";
+    const amounts = resolveCostAmounts(isPercentage ? "" : String(form.amount), shares.rows, ownMode ? "OWN" : "TOTAL");
+    const sharesValidation = validateShares(shares.rows, amounts.totalCents);
 
     const handleValueChange = (val: string) => {
         const cleanVal = val.replace(/[^0-9.,]/g, '');
@@ -69,7 +80,7 @@ export function CreateCostSection({ year, month, onSummaryUpdate }: Props) {
     };
 
     async function handleSubmit() {
-        if (percentageError) return;
+        if (percentageError || !sharesValidation.valid) return;
         setApiErrors({});
 
         let response;
@@ -82,7 +93,8 @@ export function CreateCostSection({ year, month, onSummaryUpdate }: Props) {
                 paid: form.paid,
                 calculationType: form.calculationType,
                 percentage: isPercentage ? Number(form.percentage.toString().replace(',', '.')) : 0,
-                amount: !isPercentage ? Number(form.amount.toString().replace(',', '.')) : 0,
+                amount: !isPercentage ? fromCents(amounts.totalCents ?? 0) : 0,
+                ...(shares.rows.length > 0 ? { shares: toSharesPayload(shares.rows) } : {}),
             });
         } catch (error) {
             handleFormApiError(error, COST_FIELDS, setApiErrors, COST_FIELD_ALIASES);
@@ -90,6 +102,7 @@ export function CreateCostSection({ year, month, onSummaryUpdate }: Props) {
         }
 
         refreshCostDescriptions();
+        if (shares.rows.length > 0) refreshCostSharePeople();
 
         if (form.referenceMonth === month && form.referenceYear === year) {
             onSummaryUpdate(response.moneySummary);
@@ -103,6 +116,7 @@ export function CreateCostSection({ year, month, onSummaryUpdate }: Props) {
             recurrent: false,
             paid: false,
         }));
+        shares.reset();
     }
 
     return (
@@ -117,6 +131,7 @@ export function CreateCostSection({ year, month, onSummaryUpdate }: Props) {
                         </h2>
                         <div className="flex flex-wrap justify-center gap-2 xl:justify-end">
                             <CostDescriptionManagerDialog />
+                            <CostSharePersonManagerDialog />
                             <ImportRecurrentModal year={year} month={month} />
                         </div>
                     </div>
@@ -169,18 +184,18 @@ export function CreateCostSection({ year, month, onSummaryUpdate }: Props) {
                             <Label>Tipo</Label>
                             <Select
                                 value={form.calculationType}
-                                onValueChange={(v: "FIXED" | "PERCENTAGE") => setForm({ ...form, calculationType: v, amount: "", percentage: "" })}
+                                onValueChange={(v: "FIXED" | "PERCENTAGE") => { setForm({ ...form, calculationType: v, amount: "", percentage: "" }); shares.setMode("TOTAL"); }}
                             >
                                 <SelectTrigger><SelectValue /></SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="FIXED">Fixo</SelectItem>
-                                    <SelectItem value="PERCENTAGE">Percentual</SelectItem>
+                                    <SelectItem value="FIXED">{calculationTypeLabels.FIXED}</SelectItem>
+                                    <SelectItem value="PERCENTAGE">{calculationTypeLabels.PERCENTAGE}</SelectItem>
                                 </SelectContent>
                             </Select>
                         </div>
 
                         <div className="md:col-span-2 space-y-2">
-                            <Label>{isPercentage ? "Porcentagem (%)" : "Valor (R$)"}</Label>
+                            <Label>{isPercentage ? "Porcentagem (%)" : ownMode ? "Sua parte (R$)" : "Valor (R$)"}</Label>
                             <Input
                                 type="text"
                                 placeholder="0.00"
@@ -208,12 +223,26 @@ export function CreateCostSection({ year, month, onSummaryUpdate }: Props) {
                                 <Label htmlFor="paid" className="cursor-pointer">Já está pago</Label>
                             </div>
                         </div>
+
+                        <div className="md:col-span-12">
+                            <CostSharesSection
+                                form={shares}
+                                amounts={amounts}
+                                validation={sharesValidation}
+                                amountInput={String(form.amount)}
+                                onAmountInputChange={(amount) => setForm(prev => ({ ...prev, amount }))}
+                                allowOwnMode={!isPercentage}
+                                totalHint={isPercentage ? "Calculado pela porcentagem" : undefined}
+                                apiError={apiErrors.shares}
+                                disabled={loading}
+                            />
+                        </div>
                     </div>
 
                     <div className="flex justify-center mt-6">
                         <Button
                             onClick={handleSubmit}
-                            disabled={loading || !form.description.name.trim() || (!form.amount && !form.percentage) || !!percentageError}
+                            disabled={loading || !form.description.name.trim() || (!form.amount && !form.percentage) || !!percentageError || !sharesValidation.valid}
                             className="px-20 py-6 text-base font-bold"
                         >
                             {loading ? "Salvando..." : "Adicionar Gasto"}

@@ -1,4 +1,4 @@
-import { CreditCard, LayoutDashboard, LucideIcon, PieChart, Tags, UserCircle } from "lucide-react";
+import { CircleDollarSign, CreditCard, LayoutDashboard, LucideIcon, PieChart, Tags, UserCircle } from "lucide-react";
 import { CATEGORIZATION_RULES_ROUTE } from "@/components/description-mappings/routes";
 
 export interface NavItem {
@@ -18,6 +18,7 @@ export const NAV_SECTIONS: NavSection[] = [
     {
         items: [
             { href: "/", label: "Dashboard", shortLabel: "Início", icon: LayoutDashboard, rail: true },
+            { href: "/receivables", label: "A Receber", shortLabel: "Receber", icon: CircleDollarSign, rail: true },
             { href: "/cost-analytics", label: "Análise de Custos", shortLabel: "Análise", icon: PieChart, rail: true }
         ]
     },

@@ -1,8 +1,6 @@
-export type MoneySummary = {
-    income: number;
-    expense: number;
-    balance: number;
-};
+import { MoneySummary } from "@/types/money-summary";
+
+export type { MoneySummary };
 
 export type Cost = {
     id: number;

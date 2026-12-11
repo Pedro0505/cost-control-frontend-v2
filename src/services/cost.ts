@@ -8,6 +8,7 @@ import {
     PreviewImportCosts
 } from "@/types/cost";
 import { ImportCostRecurrentInputDTO } from "@/types/cost-import";
+import { CostExportPreview, CostExportResult, ExportCostInput } from "@/types/cost-export";
 
 export async function createCost(
     input: CreateCostInput
@@ -47,4 +48,20 @@ export async function getPreviewRecurrentCostsForImport({
     });
 
     return data;
-}
+}
+
+export async function getCostExportPreview(
+    costId: number,
+    options: { skipErrorToast?: boolean } = {}
+): Promise<CostExportPreview> {
+    const { data } = await api.get<CostExportPreview>("/cost/export/preview", {
+        params: { costId },
+        skipErrorToast: options.skipErrorToast
+    });
+    return data;
+}
+
+export async function exportCost(input: ExportCostInput): Promise<CostExportResult> {
+    const { data } = await api.post<CostExportResult>("/cost/export", input);
+    return data;
+}

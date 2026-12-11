@@ -9,6 +9,7 @@ import {  getPreviewRecurrentCostsForImport } from "@/services/cost";
 import { AvailableYear } from "@/types/availability";
 import { PreviewImportCosts } from "@/types/cost";
 import { useImportCosts } from "@/hooks/use-import-costs";
+import { formatBRL } from "@/utils/currency-utils";
 
 interface SelectedPeriod {
     year: number;
@@ -135,13 +136,23 @@ export function ImportRecurrentModal({ year, month }: Props) {
                                         <TableRow key={cost.id}>
                                             <TableCell className="py-2">{cost.description}</TableCell>
                                             <TableCell className="py-2 text-right font-medium">
-                                                R$ {cost.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                                                {formatBRL(cost.amount)}
+                                                {cost.sharedAmount > 0 && (
+                                                    <span className="block text-xs font-normal text-amber-600 dark:text-amber-400">
+                                                        {formatBRL(cost.sharedAmount)} de outras pessoas
+                                                    </span>
+                                                )}
                                             </TableCell>
                                         </TableRow>
                                     ))}
                                 </TableBody>
                             </Table>
                         </div>
+                        {previewCosts.some(cost => cost.sharedAmount > 0) && (
+                            <p className="text-xs text-muted-foreground">
+                                As divisões com outras pessoas também serão copiadas, marcadas como ainda não devolvidas.
+                            </p>
+                        )}
                         <div className="flex justify-end">
                             <Button onClick={handleImport} disabled={importing || !canSearch} className="px-10">
                                 {importing ? "Importando..." : "Confirmar Importação"}

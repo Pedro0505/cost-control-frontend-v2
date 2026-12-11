@@ -70,6 +70,13 @@ export const flattenAvailablePeriods = (years: AvailableYear[]): YearMonth[] =>
         .flatMap(item => item.availableMonth.map(m => ({ year: item.availableYear, month: m.value })))
         .sort((a, b) => toMonthIndex(b) - toMonthIndex(a));
 
+export const pickDefaultMonth = (months: YearMonth[]): YearMonth | null => {
+    if (months.length === 0) return null;
+    const current = currentYearMonth();
+    const currentIndex = toMonthIndex(current);
+    return months.find(month => toMonthIndex(month) <= currentIndex) ?? months[months.length - 1];
+};
+
 export type CommitmentLevel = "ok" | "warning" | "danger";
 
 export const commitmentLevel = (percentage: number | null): CommitmentLevel | null => {

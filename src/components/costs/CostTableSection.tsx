@@ -1,15 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useCosts } from "@/hooks/use-costs";
 import { MoneySummary } from "@/types/money-summary";
-import { Cost, UpdateCostInput } from "@/types/cost";
+import { Cost, UpdateCostInput, calculationTypeLabels } from "@/types/cost";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shadcn/ui/table";
 import { Button } from "@/shadcn/ui/button";
 import { Input } from "@/shadcn/ui/input";
 import { Checkbox } from "@/shadcn/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shadcn/ui/select";
-import { Pencil, Trash2, Check, X, Loader2 } from "lucide-react";
+import { Pencil, Trash2, Check, CheckCircle2, X, Loader2, ArrowUp, ArrowDown, ArrowUpDown, CalendarPlus } from "lucide-react";
 import { FieldError } from "@/components/forms/FieldError";
 import { getPercentageError } from "@/utils/form-utils";
 import { CostDescriptionCombobox } from "@/components/forms/CostDescriptionCombobox";
@@ -17,6 +17,13 @@ import { refreshCostDescriptions } from "@/hooks/use-cost-descriptions";
 import { CostDescriptionSelection } from "@/types/cost-description";
 import { toCostDescriptionPayload } from "@/utils/cost-description-utils";
 import { ConfirmDialog } from "@/components/forms/ConfirmDialog";
+import { ExportCostModal } from "@/components/costs/ExportCostModal";
+import { CostSharesSection } from "@/components/costs/CostSharesSection";
+import { CostSharesIndicator } from "@/components/costs/CostSharesIndicator";
+import { useCostSharesForm } from "@/hooks/use-cost-shares-form";
+import { refreshCostSharePeople } from "@/hooks/use-cost-share-people";
+import { resolveCostAmounts, toSharesPayload, validateShares } from "@/utils/cost-share-utils";
+import { formatBRL, fromCents } from "@/utils/currency-utils";
 
 type Props = {
     year: number;
@@ -29,6 +36,28 @@ type EditForm = Omit<UpdateCostInput, "description" | "costDescriptionId" | "amo
     percentage: string;
 };
 
+type SortKey = "description" | "calculationType" | "amount" | "percentage" | "recurrent";
+type SortState = { key: SortKey; direction: "asc" | "desc" } | null;
+
+const sortValue = (cost: Cost, key: SortKey): string | number => {
+    switch (key) {
+        case "description": return cost.description;
+        case "calculationType": return calculationTypeLabels[cost.calculationType];
+        case "amount": return cost.amount ?? 0;
+        case "percentage": return cost.percentage ?? 0;
+        case "recurrent": return cost.recurrent ? "Sim" : "Não";
+    }
+};
+
+const compareCosts = (a: Cost, b: Cost, sort: NonNullable<SortState>) => {
+    const left = sortValue(a, sort.key);
+    const right = sortValue(b, sort.key);
+    const result = typeof left === "number" && typeof right === "number"
+        ? left - right
+        : String(left).localeCompare(String(right), "pt-BR", { sensitivity: "base" });
+    return sort.direction === "asc" ? result : -result;
+};
+
 const sanitizeDecimal = (value: string) => value.replace(/[^0-9.,]/g, "");
 const toNumber = (value: string) => Number(value.replace(",", "."));
 
@@ -38,6 +67,36 @@ export function CostTableSection({ year, month, onSummaryUpdate }: Props) {
     const [editForm, setEditForm] = useState<EditForm | null>(null);
     const [editDescription, setEditDescription] = useState<CostDescriptionSelection>({ id: null, name: "" });
     const [deleting, setDeleting] = useState<Cost | null>(null);
+    const [exporting, setExporting] = useState<Cost | null>(null);
+    const [saving, setSaving] = useState(false);
+    const shares = useCostSharesForm();
+    const [sort, setSort] = useState<SortState>(null);
+    const sortGroup = (group: Cost[]) => (sort ? [...group].sort((a, b) => compareCosts(a, b, sort)) : group);
+    const sortedCosts = [...sortGroup(costs.filter(cost => !cost.paid)), ...sortGroup(costs.filter(cost => cost.paid))];
+
+    const toggleSort = (key: SortKey) => {
+        setSort(prev => (prev?.key === key && prev.direction === "desc" ? { key, direction: "asc" } : { key, direction: "desc" }));
+    };
+
+    const sortableHead = (key: SortKey, label: string, align: "left" | "center" = "left") => {
+        const active = sort?.key === key;
+        const Icon = !active ? ArrowUpDown : sort.direction === "asc" ? ArrowUp : ArrowDown;
+        return (
+            <TableHead
+                className={align === "center" ? "text-center" : undefined}
+                aria-sort={active ? (sort.direction === "asc" ? "ascending" : "descending") : "none"}
+            >
+                <button
+                    type="button"
+                    onClick={() => toggleSort(key)}
+                    className={`inline-flex items-center gap-1 hover:text-foreground ${active ? "text-foreground" : ""}`}
+                >
+                    {label}
+                    <Icon className={`w-3.5 h-3.5 ${active ? "" : "opacity-40"}`} />
+                </button>
+            </TableHead>
+        );
+    };
 
     const startEdit = (cost: Cost) => {
         setEditingId(cost.id);
@@ -49,29 +108,49 @@ export function CostTableSection({ year, month, onSummaryUpdate }: Props) {
             recurrent: cost.recurrent,
             paid: cost.paid,
         });
+        shares.reset(cost.shares);
+    };
+
+    const cancelEdit = () => {
+        setEditingId(null);
+        setEditForm(null);
+        shares.reset();
     };
 
     const editPercentageError = editForm?.calculationType === "PERCENTAGE"
         ? getPercentageError(editForm.percentage)
         : undefined;
     const editAmountMissing = !!editForm && !(editForm.calculationType === "FIXED" ? editForm.amount : editForm.percentage).trim();
+    const editIsFixed = editForm?.calculationType === "FIXED";
+    const editOwnMode = editIsFixed && shares.mode === "OWN";
+    const editAmounts = resolveCostAmounts(editForm?.amount ?? "", shares.rows, editOwnMode ? "OWN" : "TOTAL");
+    const editSharesValidation = validateShares(shares.rows, editAmounts.totalCents);
+    const saveDisabled = saving || !!editPercentageError || editAmountMissing || !editDescription.name.trim() || !editSharesValidation.valid;
 
     const handleSave = async (id: number) => {
-        if (!editForm || editPercentageError || editAmountMissing || !editDescription.name.trim()) return;
+        if (!editForm || saveDisabled) return;
 
         const payload: UpdateCostInput = {
             ...editForm,
             ...toCostDescriptionPayload(editDescription),
-            amount: toNumber(editForm.amount || "0"),
-            percentage: editForm.calculationType === "FIXED" ? 0 : toNumber(editForm.percentage || "0")
+            amount: editOwnMode ? fromCents(editAmounts.totalCents ?? 0) : toNumber(editForm.amount || "0"),
+            percentage: editForm.calculationType === "FIXED" ? 0 : toNumber(editForm.percentage || "0"),
+            shares: toSharesPayload(shares.rows)
         };
 
-        await edit(id, payload, (newSummary) => {
-            onSummaryUpdate(newSummary);
-        });
+        setSaving(true);
+        try {
+            await edit(id, payload, (newSummary) => {
+                onSummaryUpdate(newSummary);
+            });
+        } catch {
+            return;
+        } finally {
+            setSaving(false);
+        }
         refreshCostDescriptions();
-        setEditingId(null);
-        setEditForm(null);
+        refreshCostSharePeople();
+        cancelEdit();
     };
 
     if (loading && costs.length === 0) {
@@ -90,18 +169,21 @@ export function CostTableSection({ year, month, onSummaryUpdate }: Props) {
                     <Table>
                         <TableHeader>
                             <TableRow>
-                                <TableHead>Descrição</TableHead>
-                                <TableHead>Tipo</TableHead>
-                                <TableHead>Valor (R$)</TableHead>
-                                <TableHead>Porcentagem</TableHead>
-                                <TableHead className="text-center">Recorrente</TableHead>
+                                {sortableHead("description", "Descrição")}
+                                {sortableHead("calculationType", "Tipo")}
+                                {sortableHead("amount", "Valor (R$)")}
+                                {sortableHead("percentage", "Porcentagem")}
+                                {sortableHead("recurrent", "Recorrente", "center")}
                                 <TableHead className="text-center">Pago</TableHead>
                                 <TableHead className="text-right">Ações</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {costs.map((cost) => (
-                                <TableRow key={cost.id}>
+                            {sortedCosts.map((cost) => {
+                                const paidStyle = cost.paid ? "line-through decoration-2 text-muted-foreground" : undefined;
+                                return (
+                                <Fragment key={cost.id}>
+                                <TableRow className={editingId === cost.id ? "border-b-0" : cost.paid ? "bg-muted/30" : undefined}>
                                     {editingId === cost.id && editForm ? (
                                         <>
                                             <TableCell>
@@ -115,13 +197,13 @@ export function CostTableSection({ year, month, onSummaryUpdate }: Props) {
                                                 <Select
                                                     value={editForm.calculationType}
                                                     onValueChange={(v: "FIXED" | "PERCENTAGE") =>
-                                                        setEditForm({ ...editForm, calculationType: v })
+                                                        { setEditForm({ ...editForm, calculationType: v }); shares.setMode("TOTAL"); }
                                                     }
                                                 >
                                                     <SelectTrigger><SelectValue /></SelectTrigger>
                                                     <SelectContent>
-                                                        <SelectItem value="FIXED">FIXED</SelectItem>
-                                                        <SelectItem value="PERCENTAGE">PERCENTAGE</SelectItem>
+                                                        <SelectItem value="FIXED">{calculationTypeLabels.FIXED}</SelectItem>
+                                                        <SelectItem value="PERCENTAGE">{calculationTypeLabels.PERCENTAGE}</SelectItem>
                                                     </SelectContent>
                                                 </Select>
                                             </TableCell>
@@ -130,9 +212,11 @@ export function CostTableSection({ year, month, onSummaryUpdate }: Props) {
                                                     type="text"
                                                     inputMode="decimal"
                                                     placeholder="0.00"
+                                                    aria-label={editOwnMode ? "Sua parte" : "Valor total"}
                                                     value={editForm.amount}
                                                     onChange={e => setEditForm({ ...editForm, amount: sanitizeDecimal(e.target.value) })}
                                                 />
+                                                {editOwnMode && <p className="mt-1 text-xs text-muted-foreground">sua parte</p>}
                                             </TableCell>
                                             <TableCell>
                                                 <Input
@@ -155,26 +239,48 @@ export function CostTableSection({ year, month, onSummaryUpdate }: Props) {
                                                 </div>
                                             </TableCell>
                                             <TableCell className="text-right space-x-2">
-                                                <Button size="icon" variant="ghost" onClick={() => handleSave(cost.id)} disabled={!!editPercentageError || editAmountMissing || !editDescription.name.trim()}>
-                                                    <Check className="w-4 h-4 text-green-600 dark:text-green-400" />
+                                                <Button size="icon" variant="ghost" aria-label="Salvar" onClick={() => handleSave(cost.id)} disabled={saveDisabled}>
+                                                    {saving
+                                                        ? <Loader2 className="w-4 h-4 animate-spin" />
+                                                        : <Check className="w-4 h-4 text-green-600 dark:text-green-400" />}
                                                 </Button>
-                                                <Button size="icon" variant="ghost" onClick={() => { setEditingId(null); setEditForm(null); }}>
+                                                <Button size="icon" variant="ghost" aria-label="Cancelar" onClick={cancelEdit} disabled={saving}>
                                                     <X className="w-4 h-4 text-red-600 dark:text-red-400" />
                                                 </Button>
                                             </TableCell>
                                         </>
                                     ) : (
                                         <>
-                                            <TableCell className="font-medium">{cost.description}</TableCell>
-                                            <TableCell>{cost.calculationType}</TableCell>
-                                            <TableCell>R$ {cost.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</TableCell>
-                                            <TableCell>
+                                            <TableCell className={`font-medium ${paidStyle ?? ""}`}>{cost.description}</TableCell>
+                                            <TableCell className={paidStyle}>{calculationTypeLabels[cost.calculationType]}</TableCell>
+                                            <TableCell className={paidStyle}>
+                                                {cost.sharedAmount > 0 ? (
+                                                    <div className="flex flex-col gap-1">
+                                                        <span>
+                                                            {formatBRL(cost.amount)}
+                                                            <span className="text-muted-foreground"> · sua parte {formatBRL(cost.ownAmount)}</span>
+                                                        </span>
+                                                        <CostSharesIndicator cost={cost} />
+                                                    </div>
+                                                ) : formatBRL(cost.amount)}
+                                            </TableCell>
+                                            <TableCell className={paidStyle}>
                                                 {/* CORREÇÃO: Fallback visual para evitar que a célula suma se o valor for nulo */}
                                                 {cost.calculationType === "PERCENTAGE" ? `${cost.percentage ?? 0}%` : "—"}
                                             </TableCell>
-                                            <TableCell className="text-center">{cost.recurrent ? "Sim" : "Não"}</TableCell>
-                                            <TableCell className="text-center">{cost.paid ? "Sim" : "Não"}</TableCell>
+                                            <TableCell className={`text-center ${paidStyle ?? ""}`}>{cost.recurrent ? "Sim" : "Não"}</TableCell>
+                                            <TableCell className="text-center">
+                                                {cost.paid ? (
+                                                    <span className="inline-flex items-center gap-1 font-medium text-green-600 dark:text-green-400">
+                                                        <CheckCircle2 className="w-4 h-4" />
+                                                        Sim
+                                                    </span>
+                                                ) : "Não"}
+                                            </TableCell>
                                             <TableCell className="text-right space-x-2">
+                                                <Button size="icon" variant="ghost" aria-label="Exportar para outros meses" title="Exportar para outros meses" onClick={() => setExporting(cost)}>
+                                                    <CalendarPlus className="w-4 h-4" />
+                                                </Button>
                                                 <Button size="icon" variant="ghost" onClick={() => startEdit(cost)}>
                                                     <Pencil className="w-4 h-4" />
                                                 </Button>
@@ -185,11 +291,30 @@ export function CostTableSection({ year, month, onSummaryUpdate }: Props) {
                                         </>
                                     )}
                                 </TableRow>
-                            ))}
+                                {editingId === cost.id && editForm && (
+                                    <TableRow className="hover:bg-transparent">
+                                        <TableCell colSpan={7} className="pt-0">
+                                            <CostSharesSection
+                                                form={shares}
+                                                amounts={editAmounts}
+                                                validation={editSharesValidation}
+                                                amountInput={editForm.amount}
+                                                onAmountInputChange={(amount) => setEditForm(prev => (prev ? { ...prev, amount } : prev))}
+                                                allowOwnMode={editIsFixed}
+                                                disabled={saving}
+                                            />
+                                        </TableCell>
+                                    </TableRow>
+                                )}
+                                </Fragment>
+                                );
+                            })}
                         </TableBody>
                     </Table>
                 </div>
             </div>
+
+            <ExportCostModal cost={exporting} onClose={() => setExporting(null)} />
 
             <ConfirmDialog
                 open={deleting !== null}
@@ -204,7 +329,15 @@ export function CostTableSection({ year, month, onSummaryUpdate }: Props) {
                         <dt className="text-muted-foreground">Descrição</dt>
                         <dd className="font-medium">{deleting.description}</dd>
                         <dt className="text-muted-foreground">Valor</dt>
-                        <dd className="font-medium">R$ {deleting.amount.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</dd>
+                        <dd className="font-medium">{formatBRL(deleting.amount)}</dd>
+                        {deleting.sharedAmount > 0 && (
+                            <>
+                                <dt className="text-muted-foreground">Sua parte</dt>
+                                <dd className="font-medium">{formatBRL(deleting.ownAmount)}</dd>
+                                <dt className="text-muted-foreground">Divisão</dt>
+                                <dd className="font-medium">{deleting.shares.map(share => share.personName).join(", ")}</dd>
+                            </>
+                        )}
                     </dl>
                 )}
             </ConfirmDialog>
