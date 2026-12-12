@@ -2,6 +2,8 @@ export interface CostDescription {
     id: number;
     name: string;
     usageCount: number;
+    costCategoryId: number | null;
+    costCategoryName: string | null;
 }
 
 export interface CostDescriptionInput {

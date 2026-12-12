@@ -9,11 +9,16 @@ import { Button } from "@/shadcn/ui/button";
 import { Input } from "@/shadcn/ui/input";
 import { Checkbox } from "@/shadcn/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shadcn/ui/select";
-import { Pencil, Trash2, Check, CheckCircle2, X, Loader2, ArrowUp, ArrowDown, ArrowUpDown, CalendarPlus } from "lucide-react";
+import { Pencil, Trash2, Check, CheckCircle2, Circle, X, Loader2, ArrowUp, ArrowDown, ArrowUpDown, CalendarPlus, Tag, Repeat } from "lucide-react";
 import { FieldError } from "@/components/forms/FieldError";
 import { getPercentageError } from "@/utils/form-utils";
 import { CostDescriptionCombobox } from "@/components/forms/CostDescriptionCombobox";
 import { refreshCostDescriptions } from "@/hooks/use-cost-descriptions";
+import { refreshCostCategories } from "@/hooks/use-cost-categories";
+import { CostCategoryCombobox } from "@/components/forms/CostCategoryCombobox";
+import { CostCategorySelection } from "@/types/cost-category";
+import { categorySelectionOf, EMPTY_COST_CATEGORY, toCostCategoryPayload } from "@/utils/cost-category-utils";
+import { invalidateData } from "@/lib/data-invalidation";
 import { CostDescriptionSelection } from "@/types/cost-description";
 import { toCostDescriptionPayload } from "@/utils/cost-description-utils";
 import { ConfirmDialog } from "@/components/forms/ConfirmDialog";
@@ -36,12 +41,13 @@ type EditForm = Omit<UpdateCostInput, "description" | "costDescriptionId" | "amo
     percentage: string;
 };
 
-type SortKey = "description" | "calculationType" | "amount" | "percentage" | "recurrent";
+type SortKey = "description" | "category" | "calculationType" | "amount" | "percentage" | "recurrent";
 type SortState = { key: SortKey; direction: "asc" | "desc" } | null;
 
 const sortValue = (cost: Cost, key: SortKey): string | number => {
     switch (key) {
         case "description": return cost.description;
+        case "category": return cost.costCategoryName ?? "\uffff";
         case "calculationType": return calculationTypeLabels[cost.calculationType];
         case "amount": return cost.amount ?? 0;
         case "percentage": return cost.percentage ?? 0;
@@ -58,14 +64,55 @@ const compareCosts = (a: Cost, b: Cost, sort: NonNullable<SortState>) => {
     return sort.direction === "asc" ? result : -result;
 };
 
+type ToggleField = "paid" | "recurrent";
+
+const toggleStyles: Record<ToggleField, { on: string; off: string; OnIcon: typeof Circle; OffIcon: typeof Circle; label: (on: boolean) => string }> = {
+    paid: {
+        on: "border-green-200 bg-green-50 text-green-700 hover:bg-green-100 dark:border-green-500/30 dark:bg-green-500/15 dark:text-green-300 dark:hover:bg-green-500/25",
+        off: "border-dashed text-muted-foreground hover:border-green-300 hover:text-green-700 dark:hover:border-green-500/40 dark:hover:text-green-300",
+        OnIcon: CheckCircle2,
+        OffIcon: Circle,
+        label: (on) => (on ? "Marcar como não pago" : "Marcar como pago"),
+    },
+    recurrent: {
+        on: "border-sky-200 bg-sky-50 text-sky-700 hover:bg-sky-100 dark:border-sky-500/30 dark:bg-sky-500/15 dark:text-sky-300 dark:hover:bg-sky-500/25",
+        off: "border-dashed text-muted-foreground hover:border-sky-300 hover:text-sky-700 dark:hover:border-sky-500/40 dark:hover:text-sky-300",
+        OnIcon: Repeat,
+        OffIcon: Repeat,
+        label: (on) => (on ? "Marcar como não recorrente" : "Marcar como recorrente"),
+    },
+};
+
+function StatusToggle({ field, checked, pending, onToggle }: { field: ToggleField; checked: boolean; pending: boolean; onToggle: () => void }) {
+    const style = toggleStyles[field];
+    const Icon = pending ? Loader2 : checked ? style.OnIcon : style.OffIcon;
+    return (
+        <button
+            type="button"
+            role="switch"
+            aria-checked={checked}
+            aria-label={style.label(checked)}
+            title={style.label(checked)}
+            disabled={pending}
+            onClick={onToggle}
+            className={`inline-flex min-w-[68px] items-center justify-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-wait disabled:opacity-70 ${checked ? style.on : style.off}`}
+        >
+            <Icon className={`h-3.5 w-3.5 ${pending ? "animate-spin" : ""} ${!checked && field === "recurrent" ? "opacity-50" : ""}`} />
+            {checked ? "Sim" : "Não"}
+        </button>
+    );
+}
+
 const sanitizeDecimal = (value: string) => value.replace(/[^0-9.,]/g, "");
 const toNumber = (value: string) => Number(value.replace(",", "."));
 
 export function CostTableSection({ year, month, onSummaryUpdate }: Props) {
-    const { costs, loading, remove, edit } = useCosts(year, month);
+    const { costs, loading, remove, edit, toggle } = useCosts(year, month);
+    const [toggling, setToggling] = useState<Set<string>>(() => new Set());
     const [editingId, setEditingId] = useState<number | null>(null);
     const [editForm, setEditForm] = useState<EditForm | null>(null);
     const [editDescription, setEditDescription] = useState<CostDescriptionSelection>({ id: null, name: "" });
+    const [editCategory, setEditCategory] = useState<CostCategorySelection>(EMPTY_COST_CATEGORY);
     const [deleting, setDeleting] = useState<Cost | null>(null);
     const [exporting, setExporting] = useState<Cost | null>(null);
     const [saving, setSaving] = useState(false);
@@ -101,6 +148,7 @@ export function CostTableSection({ year, month, onSummaryUpdate }: Props) {
     const startEdit = (cost: Cost) => {
         setEditingId(cost.id);
         setEditDescription({ id: cost.costDescriptionId ?? null, name: cost.description });
+        setEditCategory(categorySelectionOf(cost.costCategoryId, cost.costCategoryName));
         setEditForm({
             calculationType: cost.calculationType,
             amount: String(cost.amount ?? ""),
@@ -133,6 +181,7 @@ export function CostTableSection({ year, month, onSummaryUpdate }: Props) {
         const payload: UpdateCostInput = {
             ...editForm,
             ...toCostDescriptionPayload(editDescription),
+            ...toCostCategoryPayload(editCategory),
             amount: editOwnMode ? fromCents(editAmounts.totalCents ?? 0) : toNumber(editForm.amount || "0"),
             percentage: editForm.calculationType === "FIXED" ? 0 : toNumber(editForm.percentage || "0"),
             shares: toSharesPayload(shares.rows)
@@ -149,8 +198,28 @@ export function CostTableSection({ year, month, onSummaryUpdate }: Props) {
             setSaving(false);
         }
         refreshCostDescriptions();
+        refreshCostCategories();
         refreshCostSharePeople();
+        invalidateData("costs");
         cancelEdit();
+    };
+
+    const handleToggle = async (cost: Cost, field: ToggleField) => {
+        const key = `${cost.id}:${field}`;
+        if (toggling.has(key)) return;
+        setToggling(prev => new Set(prev).add(key));
+        try {
+            await toggle(cost, field, onSummaryUpdate);
+            invalidateData("costs");
+        } catch {
+            return;
+        } finally {
+            setToggling(prev => {
+                const next = new Set(prev);
+                next.delete(key);
+                return next;
+            });
+        }
     };
 
     if (loading && costs.length === 0) {
@@ -170,6 +239,7 @@ export function CostTableSection({ year, month, onSummaryUpdate }: Props) {
                         <TableHeader>
                             <TableRow>
                                 {sortableHead("description", "Descrição")}
+                                {sortableHead("category", "Categoria")}
                                 {sortableHead("calculationType", "Tipo")}
                                 {sortableHead("amount", "Valor (R$)")}
                                 {sortableHead("percentage", "Porcentagem")}
@@ -191,6 +261,13 @@ export function CostTableSection({ year, month, onSummaryUpdate }: Props) {
                                                     aria-label="Descrição"
                                                     value={editDescription}
                                                     onChange={setEditDescription}
+                                                />
+                                            </TableCell>
+                                            <TableCell className="min-w-[180px]">
+                                                <CostCategoryCombobox
+                                                    aria-label="Categoria"
+                                                    value={editCategory}
+                                                    onChange={setEditCategory}
                                                 />
                                             </TableCell>
                                             <TableCell>
@@ -252,6 +329,14 @@ export function CostTableSection({ year, month, onSummaryUpdate }: Props) {
                                     ) : (
                                         <>
                                             <TableCell className={`font-medium ${paidStyle ?? ""}`}>{cost.description}</TableCell>
+                                            <TableCell>
+                                                {cost.costCategoryName ? (
+                                                    <span className="inline-flex max-w-[180px] items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+                                                        <Tag className="h-3 w-3 shrink-0" />
+                                                        <span className="truncate">{cost.costCategoryName}</span>
+                                                    </span>
+                                                ) : <span className="text-xs text-muted-foreground">—</span>}
+                                            </TableCell>
                                             <TableCell className={paidStyle}>{calculationTypeLabels[cost.calculationType]}</TableCell>
                                             <TableCell className={paidStyle}>
                                                 {cost.sharedAmount > 0 ? (
@@ -268,14 +353,21 @@ export function CostTableSection({ year, month, onSummaryUpdate }: Props) {
                                                 {/* CORREÇÃO: Fallback visual para evitar que a célula suma se o valor for nulo */}
                                                 {cost.calculationType === "PERCENTAGE" ? `${cost.percentage ?? 0}%` : "—"}
                                             </TableCell>
-                                            <TableCell className={`text-center ${paidStyle ?? ""}`}>{cost.recurrent ? "Sim" : "Não"}</TableCell>
                                             <TableCell className="text-center">
-                                                {cost.paid ? (
-                                                    <span className="inline-flex items-center gap-1 font-medium text-green-600 dark:text-green-400">
-                                                        <CheckCircle2 className="w-4 h-4" />
-                                                        Sim
-                                                    </span>
-                                                ) : "Não"}
+                                                <StatusToggle
+                                                    field="recurrent"
+                                                    checked={cost.recurrent}
+                                                    pending={toggling.has(`${cost.id}:recurrent`)}
+                                                    onToggle={() => handleToggle(cost, "recurrent")}
+                                                />
+                                            </TableCell>
+                                            <TableCell className="text-center">
+                                                <StatusToggle
+                                                    field="paid"
+                                                    checked={cost.paid}
+                                                    pending={toggling.has(`${cost.id}:paid`)}
+                                                    onToggle={() => handleToggle(cost, "paid")}
+                                                />
                                             </TableCell>
                                             <TableCell className="text-right space-x-2">
                                                 <Button size="icon" variant="ghost" aria-label="Exportar para outros meses" title="Exportar para outros meses" onClick={() => setExporting(cost)}>
@@ -293,7 +385,7 @@ export function CostTableSection({ year, month, onSummaryUpdate }: Props) {
                                 </TableRow>
                                 {editingId === cost.id && editForm && (
                                     <TableRow className="hover:bg-transparent">
-                                        <TableCell colSpan={7} className="pt-0">
+                                        <TableCell colSpan={8} className="pt-0">
                                             <CostSharesSection
                                                 form={shares}
                                                 amounts={editAmounts}

@@ -22,6 +22,7 @@ export interface CatalogComboboxTexts {
     empty: string;
     listLabel: string;
     createLabel: (name: string) => string;
+    usageLabel?: (count: number) => string;
 }
 
 type Option =
@@ -48,6 +49,7 @@ interface Props extends CatalogComboboxBaseProps {
 }
 
 const POPUP_MAX_HEIGHT = 288;
+const HIDDEN_POPUP: CSSProperties = { position: "fixed", top: 0, left: 0, visibility: "hidden" };
 
 export function CatalogCombobox({
     id,
@@ -66,6 +68,7 @@ export function CatalogCombobox({
 }: Props) {
     const listboxId = useId();
     const inputRef = useRef<HTMLInputElement>(null);
+    const popupRef = useRef<HTMLDivElement>(null);
     const [open, setOpen] = useState(false);
     const [filtering, setFiltering] = useState(false);
     const [activeIndex, setActiveIndex] = useState(-1);
@@ -96,6 +99,7 @@ export function CatalogCombobox({
             const placeAbove = spaceBelow < POPUP_MAX_HEIGHT && rect.top > spaceBelow;
             setPopupStyle({
                 position: "fixed",
+                visibility: "visible",
                 left: rect.left,
                 width: Math.max(rect.width, 240),
                 ...(placeAbove
@@ -113,9 +117,15 @@ export function CatalogCombobox({
     }, [open]);
 
     useEffect(() => {
-        if (!open || active < 0) return;
-        document.getElementById(`${listboxId}-option-${active}`)?.scrollIntoView({ block: "nearest" });
-    }, [open, active, listboxId]);
+        if (!open || active < 0 || popupStyle.position !== "fixed") return;
+        const container = popupRef.current;
+        const option = document.getElementById(`${listboxId}-option-${active}`);
+        if (!container || !option) return;
+        const top = option.offsetTop;
+        const bottom = top + option.offsetHeight;
+        if (top < container.scrollTop) container.scrollTop = top;
+        else if (bottom > container.scrollTop + container.clientHeight) container.scrollTop = bottom - container.clientHeight;
+    }, [open, active, listboxId, popupStyle]);
 
     const openList = () => {
         if (disabled || open) return;
@@ -127,6 +137,7 @@ export function CatalogCombobox({
 
     const closeList = () => {
         setOpen(false);
+        setPopupStyle({});
         setFiltering(false);
         setActiveIndex(-1);
     };
@@ -257,7 +268,8 @@ export function CatalogCombobox({
 
             {open && createPortal(
                 <div
-                    style={{ ...popupStyle, maxHeight: POPUP_MAX_HEIGHT }}
+                    ref={popupRef}
+                    style={{ ...(popupStyle.position ? popupStyle : HIDDEN_POPUP), maxHeight: POPUP_MAX_HEIGHT }}
                     className="z-[60] overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
                     onMouseDown={(event) => event.preventDefault()}
                 >
@@ -314,7 +326,9 @@ export function CatalogCombobox({
                                     <Check className={cn("h-4 w-4 shrink-0", selected ? "opacity-100" : "opacity-0")} />
                                     <span className="flex-1 truncate">{option.item.name}</span>
                                     <span className="shrink-0 text-xs text-muted-foreground">
-                                        {option.item.usageCount} {option.item.usageCount === 1 ? "uso" : "usos"}
+                                        {texts.usageLabel
+                                            ? texts.usageLabel(option.item.usageCount)
+                                            : `${option.item.usageCount} ${option.item.usageCount === 1 ? "uso" : "usos"}`}
                                     </span>
                                 </li>
                             );

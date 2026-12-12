@@ -9,11 +9,12 @@ type SummaryCardProps = {
     hint?: React.ReactNode;
 };
 
-export type SummaryCardColor = "green" | "red" | "blue" | "amber" | "violet" | "slate";
+export type SummaryCardColor = "green" | "red" | "orange" | "blue" | "amber" | "violet" | "slate";
 
 const colorMap = {
     green: "text-green-600 dark:text-green-400",
     red: "text-red-600 dark:text-red-400",
+    orange: "text-orange-600 dark:text-orange-400",
     blue: "text-blue-600 dark:text-blue-400",
     amber: "text-amber-600 dark:text-amber-400",
     violet: "text-violet-600 dark:text-violet-400",
@@ -23,6 +24,7 @@ const colorMap = {
 const footerLineMap = {
     green: "bg-green-600 dark:bg-green-500",
     red: "bg-red-600 dark:bg-red-500",
+    orange: "bg-orange-500 dark:bg-orange-500",
     blue: "bg-blue-600 dark:bg-blue-500",
     amber: "bg-amber-500 dark:bg-amber-500",
     violet: "bg-violet-600 dark:bg-violet-500",
@@ -30,14 +32,22 @@ const footerLineMap = {
 };
 
 
-export function SummaryCard({ title, value, color, icon, hint }: SummaryCardProps) {
+type SummaryCardLayoutProps = {
+    dragging?: boolean;
+    dragHandle?: React.ReactNode;
+} & Omit<React.HTMLAttributes<HTMLDivElement>, "title" | "color">;
+
+export function SummaryCard({ title, value, color, icon, hint, dragging, dragHandle, className, ...rest }: SummaryCardProps & SummaryCardLayoutProps) {
+    const state = dragging ? "opacity-40 ring-2 ring-primary/40" : "";
+
     return (
-        <Card className="relative overflow-hidden">
-            <CardHeader className="flex flex-row items-center gap-2 pb-2">
+        <Card className={`group relative overflow-hidden transition-shadow ${state} ${className ?? ""}`} {...rest}>
+            <CardHeader className="flex flex-row items-center gap-2 space-y-0 pb-2">
                 <span className={colorMap[color]}>{icon}</span>
-                <CardTitle className="text-sm font-medium text-muted-foreground">
+                <CardTitle className="flex-1 text-sm font-medium text-muted-foreground">
                     {title}
                 </CardTitle>
+                {dragHandle}
             </CardHeader>
 
             <CardContent>

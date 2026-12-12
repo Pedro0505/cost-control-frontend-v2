@@ -48,5 +48,24 @@ export function useCosts(year: number, month: number) {
         onUpdate(moneySummary);
     };
 
-    return { costs, loading, remove, edit, refresh: fetchCosts };
+    const toggle = async (cost: Cost, field: "paid" | "recurrent", onUpdate: (s: MoneySummary) => void) => {
+        const next = !cost[field];
+        setCosts((prev) => prev.map((c) => (c.id === cost.id ? { ...c, [field]: next } : c)));
+        try {
+            await edit(cost.id, {
+                costDescriptionId: cost.costDescriptionId,
+                calculationType: cost.calculationType,
+                amount: cost.amount ?? 0,
+                percentage: cost.calculationType === "FIXED" ? 0 : cost.percentage ?? 0,
+                recurrent: field === "recurrent" ? next : cost.recurrent,
+                paid: field === "paid" ? next : cost.paid,
+                shares: null,
+            }, onUpdate);
+        } catch (error) {
+            setCosts((prev) => prev.map((c) => (c.id === cost.id ? { ...c, [field]: cost[field] } : c)));
+            throw error;
+        }
+    };
+
+    return { costs, loading, remove, edit, toggle, refresh: fetchCosts };
 }

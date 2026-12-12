@@ -8,6 +8,8 @@ export interface Cost {
     percentage: number;
     description: string;
     costDescriptionId: number;
+    costCategoryId: number | null;
+    costCategoryName: string | null;
     recurrent: boolean;
     paid: boolean;
     sharedAmount: number;
@@ -21,7 +23,13 @@ export interface CostDescriptionReference {
     description?: string;
 }
 
-export interface UpdateCostInput extends CostDescriptionReference {
+export interface CostCategoryReference {
+    applyCategory?: boolean;
+    costCategoryId?: number;
+    categoryName?: string;
+}
+
+export interface UpdateCostInput extends CostDescriptionReference, CostCategoryReference {
     calculationType: "FIXED" | "PERCENTAGE";
     amount: number;
     percentage: number;
@@ -35,7 +43,7 @@ export interface MutationCostResponse extends Omit<Cost, "pendingReimbursement">
     moneySummary: MoneySummary;
 }
 
-export interface CreateCostInput extends CostDescriptionReference {
+export interface CreateCostInput extends CostDescriptionReference, CostCategoryReference {
     referenceMonth: number;
     referenceYear: number;
     recurrent: boolean;
@@ -52,6 +60,8 @@ export interface CreateCostResponse {
     amount: number;
     description: string;
     costDescriptionId: number;
+    costCategoryId: number | null;
+    costCategoryName: string | null;
     recurrent: boolean;
     paid: boolean;
     sharedAmount: number;

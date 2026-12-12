@@ -1,0 +1,42 @@
+import { api } from "@/services/http";
+import { SyncDevice, SyncDeviceCreated, SyncImportInput, SyncImportResult, SyncInbox, SyncNetwork, SyncPackage } from "@/types/sync";
+
+export const syncService = {
+    async exportPackage(): Promise<SyncPackage> {
+        const { data } = await api.get<SyncPackage>("/sync/export");
+        return data;
+    },
+
+    async importPackage(input: SyncImportInput): Promise<SyncImportResult> {
+        const { data } = await api.post<SyncImportResult>("/sync/import", input);
+        return data;
+    },
+
+    async listDevices(): Promise<SyncDevice[]> {
+        const { data } = await api.get<SyncDevice[]>("/sync/devices");
+        return data;
+    },
+
+    async createDevice(name: string): Promise<SyncDeviceCreated> {
+        const { data } = await api.post<SyncDeviceCreated>("/sync/devices", { name });
+        return data;
+    },
+
+    async revokeDevice(id: number): Promise<void> {
+        await api.delete(`/sync/devices/${id}`);
+    },
+
+    async network(): Promise<SyncNetwork> {
+        const { data } = await api.get<SyncNetwork>("/sync/network");
+        return data;
+    },
+
+    async pendingInbox(): Promise<SyncInbox | null> {
+        const response = await api.get<SyncInbox | "">("/sync/inbox", { skipErrorToast: true });
+        return response.status === 200 && response.data ? response.data : null;
+    },
+
+    async clearInbox(): Promise<void> {
+        await api.delete("/sync/inbox", { skipErrorToast: true });
+    }
+};

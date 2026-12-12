@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { ManagerDialogProps } from "@/components/costs/manager-dialog";
 import { Check, Loader2, Pencil, Search, Trash2, Users, X } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/shadcn/ui/dialog";
 import { Button } from "@/shadcn/ui/button";
@@ -15,9 +16,15 @@ import { getApiErrorMessage } from "@/utils/error-handler";
 
 const usageLabel = (count: number) => `${count} ${count === 1 ? "custo" : "custos"}`;
 
-export function CostSharePersonManagerDialog() {
+export function CostSharePersonManagerDialog({ open: controlledOpen, onOpenChange }: ManagerDialogProps = {}) {
     const { items, loading, loaded, refresh, rename, remove } = useCostSharePeople();
-    const [open, setOpen] = useState(false);
+    const [innerOpen, setInnerOpen] = useState(false);
+    const controlled = controlledOpen !== undefined;
+    const open = controlled ? controlledOpen : innerOpen;
+    const setOpen = (next: boolean) => {
+        setInnerOpen(next);
+        onOpenChange?.(next);
+    };
     const [search, setSearch] = useState("");
     const [editingId, setEditingId] = useState<number | null>(null);
     const [editName, setEditName] = useState("");
@@ -27,11 +34,14 @@ export function CostSharePersonManagerDialog() {
 
     const visible = filterCostDescriptions(items, search);
 
+    useEffect(() => {
+        if (!open) return;
+        refresh();
+    }, [open]);
+
     const handleOpenChange = (next: boolean) => {
         setOpen(next);
-        if (next) {
-            refresh();
-        } else {
+        if (!next) {
             setSearch("");
             cancelEdit();
         }
@@ -73,11 +83,13 @@ export function CostSharePersonManagerDialog() {
 
     return (
         <Dialog open={open} onOpenChange={handleOpenChange}>
-            <DialogTrigger asChild>
-                <Button variant="outline" className="gap-2">
-                    <Users className="w-4 h-4" /> Gerenciar Pessoas
-                </Button>
-            </DialogTrigger>
+            {!controlled && (
+                <DialogTrigger asChild>
+                    <Button variant="outline" className="gap-2">
+                        <Users className="w-4 h-4" /> Gerenciar Pessoas
+                    </Button>
+                </DialogTrigger>
+            )}
             <DialogContent className="max-w-2xl">
                 <DialogHeader>
                     <DialogTitle>Gerenciar Pessoas</DialogTitle>

@@ -1,0 +1,192 @@
+export const SYNC_FORMAT = "cost-control-sync";
+export const SYNC_VERSION = 2;
+
+export type SyncSource = "web" | "app";
+export type SyncContractType = "PJ" | "CLT";
+export type SyncCalculationType = "FIXED" | "PERCENTAGE";
+
+export interface SyncContract {
+    key: string;
+    type: SyncContractType;
+    initDate: string;
+    endDate: string | null;
+    hourlyRate: string | null;
+    grossSalary: string | null;
+    netSalary: string | null;
+}
+
+export interface SyncIncome {
+    description: string;
+    amount: string;
+    referenceDate: string;
+    contractKey: string | null;
+    manualAmount: boolean | null;
+}
+
+export interface SyncCostShare {
+    person: string;
+    amount: string;
+    reimbursed: boolean;
+}
+
+export interface SyncCategory {
+    name: string;
+    descriptions: string[];
+}
+
+export interface SyncCost {
+    description: string;
+    category?: string | null;
+    amount: string;
+    percentage: string;
+    calculationType: SyncCalculationType;
+    paid: boolean;
+    recurrent: boolean;
+    shares: SyncCostShare[];
+}
+
+export interface SyncPjWork {
+    contractKey: string;
+    businessDays: number;
+}
+
+export interface SyncMonth {
+    year: number;
+    month: number;
+    incomes: SyncIncome[];
+    costs: SyncCost[];
+    pjWorks: SyncPjWork[];
+}
+
+export interface SyncPackage {
+    format: typeof SYNC_FORMAT;
+    version: number;
+    source: SyncSource | string;
+    exportedAt: string;
+    contracts: SyncContract[];
+    people: string[];
+    categories: SyncCategory[] | null;
+    months: SyncMonth[];
+}
+
+export interface SyncMonthRef {
+    year: number;
+    month: number;
+}
+
+export interface SyncImportInput {
+    data: SyncPackage;
+    months: SyncMonthRef[];
+    updateContracts: boolean;
+}
+
+export interface SyncImportResult {
+    monthsReplaced: number;
+    contractsCreated: number;
+    contractsUpdated: number;
+    incomesImported: number;
+    costsImported: number;
+    peopleCreated: number;
+    categoriesCreated: number;
+}
+
+export type ItemChangeKind = "added" | "removed" | "changed" | "same";
+
+export interface FieldChange {
+    label: string;
+    from: string;
+    to: string;
+}
+
+export interface ItemDiff<T> {
+    kind: ItemChangeKind;
+    local?: T;
+    incoming?: T;
+    changes: FieldChange[];
+}
+
+export type MonthStatus = "new" | "replace" | "same" | "local-only";
+
+export interface MonthTotals {
+    income: number;
+    expense: number;
+    receivable: number;
+    balance: number;
+}
+
+export interface MonthDiff {
+    year: number;
+    month: number;
+    status: MonthStatus;
+    incomes: ItemDiff<SyncIncome>[];
+    costs: ItemDiff<SyncCost>[];
+    pjWorks: ItemDiff<SyncPjWork>[];
+    before: MonthTotals;
+    after: MonthTotals;
+    added: number;
+    removed: number;
+    changed: number;
+    unchanged: number;
+}
+
+export type ContractStatus = "added" | "changed" | "same" | "local-only";
+
+export interface ContractDiff {
+    key: string;
+    status: ContractStatus;
+    local?: SyncContract;
+    incoming?: SyncContract;
+    changes: FieldChange[];
+}
+
+export interface CategoryReassignment {
+    description: string;
+    from: string | null;
+    to: string;
+}
+
+export interface CategoryDiff {
+    newCategories: string[];
+    reassigned: CategoryReassignment[];
+}
+
+export interface SyncDiff {
+    contracts: ContractDiff[];
+    months: MonthDiff[];
+    newPeople: string[];
+    categories: CategoryDiff;
+}
+
+export const PAIRING_TYPE = "cost-control-pair";
+
+export interface SyncDevice {
+    id: number;
+    name: string;
+    createdAt: string;
+    lastSeenAt: string | null;
+}
+
+export interface SyncDeviceCreated {
+    device: SyncDevice;
+    token: string;
+}
+
+export interface SyncNetwork {
+    addresses: string[];
+    port: number;
+    apiPath: string;
+}
+
+export interface SyncInbox {
+    deviceName: string;
+    receivedAt: string;
+    data: SyncPackage;
+}
+
+export interface SyncPairingPayload {
+    t: typeof PAIRING_TYPE;
+    v: 1;
+    name: string;
+    token: string;
+    urls: string[];
+}

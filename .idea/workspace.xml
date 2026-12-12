@@ -4,30 +4,24 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="5d492355-a6fd-4053-909c-39fd8ced7b26" name="Changes" comment="feat: Adicionando novas features">
-      <change afterPath="$PROJECT_DIR$/.claude/settings.json" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.gitignore" beforeDir="false" afterPath="$PROJECT_DIR$/.gitignore" afterDir="false" />
+    <list default="true" id="5d492355-a6fd-4053-909c-39fd8ced7b26" name="Changes" comment="feat: Adicionando lógica de gastos compartilhados">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/app/cost-analytics/page.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/app/cost-analytics/page.tsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/components/cost-analytics/CategoryDistribution.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/components/cost-analytics/CategoryDistribution.tsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/components/cost-analytics/CategoryEvolutionChart.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/components/cost-analytics/CategoryEvolutionChart.tsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/components/cost-analytics/MonthKpiCards.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/components/cost-analytics/MonthKpiCards.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/package-lock.json" beforeDir="false" afterPath="$PROJECT_DIR$/package-lock.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/package.json" beforeDir="false" afterPath="$PROJECT_DIR$/package.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/app/globals.css" beforeDir="false" afterPath="$PROJECT_DIR$/src/app/globals.css" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/components/costs/CostDescriptionManagerDialog.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/components/costs/CostDescriptionManagerDialog.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/components/costs/CostSharePersonManagerDialog.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/components/costs/CostSharePersonManagerDialog.tsx" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/components/costs/CostTableSection.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/components/costs/CostTableSection.tsx" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/components/costs/CreateCostSection.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/components/costs/CreateCostSection.tsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/components/costs/ImportRecurrentModal.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/components/costs/ImportRecurrentModal.tsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/components/forms/CostDescriptionCombobox.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/components/forms/CostDescriptionCombobox.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/components/forms/CatalogCombobox.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/components/forms/CatalogCombobox.tsx" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/components/layout/nav-items.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/components/layout/nav-items.ts" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/components/summary/SummaryCards.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/components/summary/SummaryCards.tsx" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/components/summary/SummarySection.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/components/summary/SummarySection.tsx" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/hooks/use-costs.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/hooks/use-costs.ts" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/hooks/use-financial-balance.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/hooks/use-financial-balance.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/services/cost.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/services/cost.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/types/cost-description.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/types/cost-description.ts" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/types/cost.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/types/cost.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/types/financial-balance.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/types/financial-balance.ts" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/types/money-summary.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/types/money-summary.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/utils/cost-analytics-utils.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/utils/cost-analytics-utils.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/utils/cost-description-utils.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/utils/cost-description-utils.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/utils/error-handler.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/utils/error-handler.ts" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -231,7 +225,10 @@
       <workItem from="1796767222642" duration="2233000" />
       <workItem from="1796861279399" duration="2563000" />
       <workItem from="1796947475788" duration="1411000" />
-      <workItem from="1796986732983" duration="676000" />
+      <workItem from="1796986732983" duration="3239000" />
+      <workItem from="1797023187074" duration="2716000" />
+      <workItem from="1797077311926" duration="639000" />
+      <workItem from="1797115480086" duration="306000" />
     </task>
     <task id="LOCAL-00001" summary="feat: remove wrong file from git">
       <option name="closed" value="true" />
@@ -313,7 +310,15 @@
       <option name="project" value="LOCAL" />
       <updated>1796861655708</updated>
     </task>
-    <option name="localTasksCounter" value="11" />
+    <task id="LOCAL-00011" summary="feat: Adicionando lógica de gastos compartilhados">
+      <option name="closed" value="true" />
+      <created>1796987465005</created>
+      <option name="number" value="00011" />
+      <option name="presentableId" value="LOCAL-00011" />
+      <option name="project" value="LOCAL" />
+      <updated>1796987465005</updated>
+    </task>
+    <option name="localTasksCounter" value="12" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
@@ -330,7 +335,8 @@
     <MESSAGE value="feat: Adicionando página de login e lógicas de autenticação" />
     <MESSAGE value="feat: Adicionando dias uteis na exibição dos incomes" />
     <MESSAGE value="feat: Adicionando novas features" />
-    <option name="LAST_COMMIT_MESSAGE" value="feat: Adicionando novas features" />
+    <MESSAGE value="feat: Adicionando lógica de gastos compartilhados" />
+    <option name="LAST_COMMIT_MESSAGE" value="feat: Adicionando lógica de gastos compartilhados" />
   </component>
   <component name="XDebuggerManager">
     <breakpoint-manager>
