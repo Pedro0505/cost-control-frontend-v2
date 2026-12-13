@@ -17,7 +17,7 @@ const coversMonth = (contract: SyncContract, month: SyncMonth) => {
     return contract.initDate.slice(0, 7) <= prefix && (!contract.endDate || contract.endDate.slice(0, 7) >= prefix);
 };
 
-const coveredOnlyBy = (month: SyncMonth, removed: SyncContract[], remaining: SyncContract[]) =>
+export const coveredOnlyBy = (month: SyncMonth, removed: SyncContract[], remaining: SyncContract[]) =>
     removed.some(contract => coversMonth(contract, month)) && !remaining.some(contract => coversMonth(contract, month));
 
 const rekeyMonths = (months: SyncMonth[], from: string, to: string): SyncMonth[] =>

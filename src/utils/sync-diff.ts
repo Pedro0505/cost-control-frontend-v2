@@ -172,7 +172,7 @@ function pairItems<T>(
     return result;
 }
 
-const incomeKey = (income: SyncIncome) => `${normalizeName(income.description)}|${income.contractKey ?? ""}`;
+export const incomeKey = (income: SyncIncome) => `${normalizeName(income.description)}|${income.contractKey ?? ""}`;
 
 function compareIncome(a: SyncIncome, b: SyncIncome): FieldChange[] {
     const changes: FieldChange[] = [];
@@ -185,7 +185,7 @@ function compareIncome(a: SyncIncome, b: SyncIncome): FieldChange[] {
     return changes;
 }
 
-const costKey = (cost: SyncCost) => `${normalizeName(cost.description)}|${cost.calculationType}`;
+export const costKey = (cost: SyncCost) => `${normalizeName(cost.description)}|${cost.calculationType}`;
 
 const shareText = (share: SyncCostShare) => `${money(share.amount)}${share.reimbursed ? " (devolvido)" : ""}`;
 

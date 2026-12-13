@@ -1,5 +1,5 @@
 import { api } from "@/services/http";
-import { SyncBackup, SyncDevice, SyncDeviceCreated, SyncImportInput, SyncImportResult, SyncInbox, SyncNetwork, SyncPackage } from "@/types/sync";
+import { SyncBackup, SyncDevice, SyncDeviceCreated, SyncImportInput, SyncImportResult, SyncInbox, SyncMergeInput, SyncNetwork, SyncPackage, SyncPendingMerge } from "@/types/sync";
 
 export const syncService = {
     async exportPackage(): Promise<SyncPackage> {
@@ -47,5 +47,19 @@ export const syncService = {
 
     async clearInbox(): Promise<void> {
         await api.delete("/sync/inbox", { skipErrorToast: true });
+    },
+
+    async merge(input: SyncMergeInput): Promise<SyncImportResult> {
+        const { data } = await api.post<SyncImportResult>("/sync/merge", input);
+        return data;
+    },
+
+    async pendingMerge(): Promise<SyncPendingMerge | null> {
+        const response = await api.get<SyncPendingMerge | "">("/sync/merge", { skipErrorToast: true });
+        return response.status === 200 && response.data ? response.data : null;
+    },
+
+    async clearPendingMerge(): Promise<void> {
+        await api.delete("/sync/merge");
     }
 };

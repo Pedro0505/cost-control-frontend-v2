@@ -1,0 +1,88 @@
+import { Check, Monitor, Smartphone } from "lucide-react";
+import { MergeChoice, MergeEntry } from "@/types/sync";
+
+interface ItemView {
+    title: string;
+    value?: string;
+    details?: string[];
+}
+
+interface Props<T> {
+    entry: MergeEntry<T>;
+    label: string;
+    note?: string;
+    disabled?: boolean;
+    view: (item: T) => ItemView;
+    onChoose: (id: string, choice: MergeChoice) => void;
+}
+
+const sides = [
+    { side: "computer", label: "Computador", icon: Monitor },
+    { side: "phone", label: "Celular", icon: Smartphone }
+] as const;
+
+export function MergeRow<T>({ entry, label, note, disabled, view, onChoose }: Props<T>) {
+    const changedLabels = entry.changes.map(change => change.label);
+
+    return (
+        <li className="space-y-2 py-3">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                <span className="text-sm font-medium">{label}</span>
+                {!entry.choice && (
+                    <span className="rounded-md bg-amber-100 px-2 py-0.5 font-medium text-amber-700 dark:bg-amber-500/15 dark:text-amber-400">Escolha um lado</span>
+                )}
+                {changedLabels.length > 0 && <span className="text-muted-foreground">Diferença em: {changedLabels.join(", ")}</span>}
+                {note && <span className="text-muted-foreground">{note}</span>}
+            </div>
+            <div role="radiogroup" aria-label={label} className="grid grid-cols-2 gap-2">
+                {sides.map(({ side, label: sideLabel, icon: Icon }) => {
+                    const item = entry[side];
+                    const selected = entry.choice === side || entry.choice === "both";
+                    const shown = item === undefined ? undefined : view(item);
+                    return (
+                        <button
+                            key={side}
+                            type="button"
+                            role="radio"
+                            aria-checked={selected}
+                            disabled={disabled}
+                            onClick={() => onChoose(entry.id, side)}
+                            className={`min-w-0 rounded-lg border px-3 py-2 text-left transition-colors disabled:opacity-60 ${selected
+                                ? item === undefined
+                                    ? "border-red-400 bg-red-50 dark:border-red-500/50 dark:bg-red-500/10"
+                                    : "border-green-500 bg-green-50 dark:border-green-500/50 dark:bg-green-500/10"
+                                : "hover:border-primary/40"}`}
+                        >
+                            <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                                <Icon className="h-3.5 w-3.5" /> {sideLabel}
+                                {selected && <Check className="ml-auto h-3.5 w-3.5 text-foreground" />}
+                            </span>
+                            {shown ? (
+                                <>
+                                    <span className="mt-1 flex flex-wrap items-baseline justify-between gap-x-2">
+                                        <span className="min-w-0 break-words text-sm font-medium">{shown.title}</span>
+                                        {shown.value && <span className="text-sm font-medium tabular-nums">{shown.value}</span>}
+                                    </span>
+                                    {shown.details && shown.details.length > 0 && <span className="block text-xs text-muted-foreground">{shown.details.join(" · ")}</span>}
+                                </>
+                            ) : (
+                                <span className="mt-1 block text-sm text-muted-foreground">{selected ? "Não tem: vai sair dos dois" : "Não tem este item"}</span>
+                            )}
+                        </button>
+                    );
+                })}
+            </div>
+            {entry.allowBoth && (
+                <button
+                    type="button"
+                    aria-pressed={entry.choice === "both"}
+                    disabled={disabled}
+                    onClick={() => onChoose(entry.id, "both")}
+                    className={`text-xs underline-offset-2 hover:underline disabled:opacity-60 ${entry.choice === "both" ? "font-medium text-green-700 dark:text-green-400" : "text-muted-foreground hover:text-foreground"}`}
+                >
+                    {entry.choice === "both" ? "Ficando com os dois itens" : "São itens diferentes: ficar com os dois"}
+                </button>
+            )}
+        </li>
+    );
+}

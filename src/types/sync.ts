@@ -221,3 +221,68 @@ export interface SyncPairingPayload {
     token: string;
     urls: string[];
 }
+
+export const MERGE_FILE_FORMAT = "cost-control-merge";
+
+export type MergeChoice = "computer" | "phone" | "both";
+
+export type MergeChoices = Record<string, MergeChoice>;
+
+export interface MergeEntry<T> {
+    id: string;
+    kind: Exclude<ItemChangeKind, "same">;
+    computer?: T;
+    phone?: T;
+    changes: FieldChange[];
+    choice?: MergeChoice;
+    allowBoth: boolean;
+}
+
+export interface MergeContractEntry extends MergeEntry<SyncContract> {
+    deletedOn?: "computer" | "phone";
+}
+
+export interface MergeCategoryEntry extends MergeEntry<string> {
+    description: string;
+}
+
+export interface MergeMonth {
+    year: number;
+    month: number;
+    incomes: MergeEntry<SyncIncome>[];
+    costs: MergeEntry<SyncCost>[];
+    pjWorks: MergeEntry<SyncPjWork>[];
+    unchanged: number;
+    totals: MonthTotals;
+}
+
+export interface MergeSideSummary {
+    added: number;
+    changed: number;
+    removed: number;
+}
+
+export interface MergePlan {
+    contracts: MergeContractEntry[];
+    categories: MergeCategoryEntry[];
+    months: MergeMonth[];
+    pending: number;
+    errors: string[];
+    equal: boolean;
+    merged: SyncPackage;
+    computer: SyncImportInput;
+    phone: SyncImportInput;
+    summary: { computer: MergeSideSummary; phone: MergeSideSummary };
+}
+
+export interface SyncMergeInput {
+    computer: SyncImportInput;
+    device: SyncImportInput;
+    deviceBase: SyncPackage;
+}
+
+export interface SyncPendingMerge {
+    createdAt: string;
+    base: SyncPackage;
+    input: SyncImportInput;
+}

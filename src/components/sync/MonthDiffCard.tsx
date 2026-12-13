@@ -67,7 +67,7 @@ function TotalDelta({ label, before, after, inverse = false, showAfter }: { labe
     );
 }
 
-function costDetails(cost: SyncCost): string[] {
+export function costDetails(cost: SyncCost): string[] {
     const details = [cost.calculationType === "PERCENTAGE" ? `${toNumber(cost.percentage)}% da renda` : "Fixo"];
     if (cost.recurrent) details.push("Recorrente");
     details.push(cost.paid ? "Pago" : "Não pago");
@@ -75,7 +75,7 @@ function costDetails(cost: SyncCost): string[] {
     return details;
 }
 
-function incomeDetails(income: SyncIncome): string[] {
+export function incomeDetails(income: SyncIncome): string[] {
     const details = [formatDateString(income.referenceDate), contractKeyLabel(income.contractKey)];
     if (income.manualAmount) details.push("Valor informado à mão");
     return details;
