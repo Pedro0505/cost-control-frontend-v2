@@ -7,6 +7,8 @@ export const api = axios.create({
     baseURL: process.env.NEXT_PUBLIC_API_URL + "/api/v2"
 });
 
+const EXPIRED_SESSION_PATH = "/login?sessao=expirada";
+
 const PUBLIC_AUTH_PATHS = ["/auth/login", "/auth/register"];
 
 api.interceptors.request.use((config) => {
@@ -24,7 +26,8 @@ api.interceptors.response.use(
 
         if (error.response?.status === 401 && !isPublicAuthRequest && typeof window !== "undefined") {
             Cookies.remove("auth_token");
-            window.location.href = "/login";
+            window.location.replace(`${window.location.origin}${EXPIRED_SESSION_PATH}`);
+            return Promise.reject(error);
         }
 
         if (!error.config?.skipErrorToast && !isDeletedContractConflict(error)) {

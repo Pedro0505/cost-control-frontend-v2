@@ -1,10 +1,18 @@
+const GROUPED_BR = /^[1-9]\d{0,2}(\.\d{3})+(,\d*)?$/;
+const GROUPED_US = /^[1-9]\d{0,2}(,\d{3})+\.\d*$/;
+const PLAIN_DECIMAL = /^(\d+([.,]\d*)?|[.,]\d+)$/;
+
 export const parseDecimal = (value: string): number | null => {
     const trimmed = value.trim();
     if (!trimmed) return null;
-    const normalized = trimmed.replace(",", ".");
-    if (!/^\d+(\.\d+)?$/.test(normalized)) return NaN;
-    return Number(normalized);
+    if (GROUPED_BR.test(trimmed)) return Number(trimmed.replace(/\./g, "").replace(",", "."));
+    if (GROUPED_US.test(trimmed)) return Number(trimmed.replace(/,/g, ""));
+    if (PLAIN_DECIMAL.test(trimmed)) return Number(trimmed.replace(",", "."));
+    return NaN;
 };
+
+export const getAmountError = (value: string): string | undefined =>
+    Number.isNaN(parseDecimal(value)) ? "Valor inválido." : undefined;
 
 export const sanitizeDecimalInput = (value: string): string => value.replace(/[^0-9.,]/g, "");
 

@@ -17,7 +17,10 @@ function useResource<T>(key: string | null, load: () => Promise<T>, fallbackErro
     const [state, setState] = useState<ResourceState<T>>({ data: null, loading: key !== null, error: null });
     const [attempt, setAttempt] = useState(0);
     const loadRef = useRef(load);
-    loadRef.current = load;
+
+    useEffect(() => {
+        loadRef.current = load;
+    });
 
     useEffect(() => {
         if (key === null) {

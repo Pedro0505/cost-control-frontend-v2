@@ -11,6 +11,11 @@ export interface AuthResponse {
     token: string;
 }
 
+export interface ChangePasswordInput {
+    currentPassword: string;
+    newPassword: string;
+}
+
 export interface UserProfile {
     email: string;
     username: string;

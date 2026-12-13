@@ -37,7 +37,7 @@ export function CostSharePersonManagerDialog({ open: controlledOpen, onOpenChang
     useEffect(() => {
         if (!open) return;
         refresh();
-    }, [open]);
+    }, [open, refresh]);
 
     const handleOpenChange = (next: boolean) => {
         setOpen(next);

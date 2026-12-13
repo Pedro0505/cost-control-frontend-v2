@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ImportRecurrentModal } from "./ImportRecurrentModal";
 import { FieldError } from "@/components/forms/FieldError";
 import { handleFormApiError } from "@/utils/error-handler";
-import { getPercentageError } from "@/utils/form-utils";
+import { getAmountError, getPercentageError, parseDecimal } from "@/utils/form-utils";
 import { CostDescriptionCombobox } from "@/components/forms/CostDescriptionCombobox";
 import { CostDescriptionManagerDialog } from "@/components/costs/CostDescriptionManagerDialog";
 import { refreshCostDescriptions, useCostDescriptions } from "@/hooks/use-cost-descriptions";
@@ -78,7 +78,8 @@ export function CreateCostSection({ year, month, onSummaryUpdate }: Props) {
 
     const isPercentage = form.calculationType === "PERCENTAGE";
     const percentageError = isPercentage ? getPercentageError(form.percentage.toString()) : undefined;
-    const valueError = isPercentage ? (percentageError ?? apiErrors.percentage) : apiErrors.amount;
+    const amountError = isPercentage ? undefined : getAmountError(String(form.amount));
+    const valueError = isPercentage ? (percentageError ?? apiErrors.percentage) : (amountError ?? apiErrors.amount);
     const ownMode = !isPercentage && shares.mode === "OWN";
     const amounts = resolveCostAmounts(isPercentage ? "" : String(form.amount), shares.rows, ownMode ? "OWN" : "TOTAL");
     const sharesValidation = validateShares(shares.rows, amounts.totalCents);
@@ -106,7 +107,7 @@ export function CreateCostSection({ year, month, onSummaryUpdate }: Props) {
     };
 
     async function handleSubmit() {
-        if (percentageError || !sharesValidation.valid) return;
+        if (percentageError || amountError || !sharesValidation.valid) return;
         setApiErrors({});
 
         let response;
@@ -119,7 +120,7 @@ export function CreateCostSection({ year, month, onSummaryUpdate }: Props) {
                 recurrent: form.recurrent,
                 paid: form.paid,
                 calculationType: form.calculationType,
-                percentage: isPercentage ? Number(form.percentage.toString().replace(',', '.')) : 0,
+                percentage: isPercentage ? parseDecimal(form.percentage.toString()) ?? 0 : 0,
                 amount: !isPercentage ? fromCents(amounts.totalCents ?? 0) : 0,
                 ...(shares.rows.length > 0 ? { shares: toSharesPayload(shares.rows) } : {}),
             });
@@ -143,6 +144,7 @@ export function CreateCostSection({ year, month, onSummaryUpdate }: Props) {
         && !!form.description.name.trim()
         && !!(isPercentage ? form.percentage : form.amount)
         && !percentageError
+        && !amountError
         && sharesValidation.valid;
 
     const monthLabel = capitalize(months[form.referenceMonth - 1]?.label ?? "");
@@ -325,7 +327,7 @@ export function CreateCostSection({ year, month, onSummaryUpdate }: Props) {
                                 {valueError
                                     ? <FieldError message={valueError} />
                                     : <p className="text-xs text-muted-foreground">
-                                        {isPercentage ? "Calculado sobre a renda do mês." : "Use vírgula ou ponto para os centavos."}
+                                        {isPercentage ? "Calculado sobre a renda do mês." : "Ex.: 1.234,56"}
                                     </p>}
                             </div>
 

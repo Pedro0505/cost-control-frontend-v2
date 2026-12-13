@@ -35,7 +35,9 @@ export function ImportRecurrentModal({ year, month }: Props) {
     const [source, setSource] = useState<SelectedPeriod>({ year: 0, month: 0 });
     const [target, setTarget] = useState<SelectedPeriod>({ year: 0, month: 0 });
     const [previewCosts, setPreviewCosts] = useState<PreviewImportCosts[]>([]);
+    const [searched, setSearched] = useState(false);
     const [searching, setSearching] = useState(false);
+    const importable = previewCosts.filter(cost => !cost.sharesExceedAmount);
     const { execute, loading: importing } = useImportCosts();
 
     useEffect(() => {
@@ -44,6 +46,7 @@ export function ImportRecurrentModal({ year, month }: Props) {
         setTarget(selected);
         setSource(EMPTY_PERIOD);
         setPreviewCosts([]);
+        setSearched(false);
         getAvailableFinancialPeriods().then(response => {
             const periods = response ?? [];
             setData(periods);
@@ -67,6 +70,7 @@ export function ImportRecurrentModal({ year, month }: Props) {
                 targetReferenceMonth: target.month
             });
             setPreviewCosts(response);
+            setSearched(true);
         } finally {
             setSearching(false);
         }
@@ -99,7 +103,7 @@ export function ImportRecurrentModal({ year, month }: Props) {
                 <div className="grid grid-cols-11 gap-4 items-center py-6">
                     <div className="col-span-5 space-y-4 p-4 bg-gray-50 dark:bg-muted/40 rounded-lg">
                         <p className="text-xs font-bold uppercase text-gray-500 dark:text-slate-400">Origem (Fonte)</p>
-                        <PeriodSelector data={data} value={source} onChange={setSource} />
+                        <PeriodSelector data={data} value={source} onChange={period => { setSource(period); setPreviewCosts([]); setSearched(false); }} />
                     </div>
 
                     <div className="col-span-1 flex justify-center">
@@ -108,7 +112,7 @@ export function ImportRecurrentModal({ year, month }: Props) {
 
                     <div className="col-span-5 space-y-4 p-4 bg-gray-50 dark:bg-muted/40 rounded-lg">
                         <p className="text-xs font-bold uppercase text-gray-500 dark:text-slate-400">Destino (Alvo)</p>
-                        <PeriodSelector data={data} value={target} onChange={setTarget} />
+                        <PeriodSelector data={data} value={target} onChange={period => { setTarget(period); setPreviewCosts([]); setSearched(false); }} />
                     </div>
                 </div>
 
@@ -120,6 +124,12 @@ export function ImportRecurrentModal({ year, month }: Props) {
                         Buscar Custos Recorrentes
                     </Button>
                 </div>
+
+                {searched && previewCosts.length === 0 && (
+                    <p className="text-center text-sm text-muted-foreground">
+                        Nenhum custo recorrente novo para importar. Os que já existem no destino não são repetidos.
+                    </p>
+                )}
 
                 {previewCosts.length > 0 && (
                     <div className="space-y-4">
@@ -142,19 +152,24 @@ export function ImportRecurrentModal({ year, month }: Props) {
                                                         {formatBRL(cost.sharedAmount)} de outras pessoas
                                                     </span>
                                                 )}
+                                                {cost.sharesExceedAmount && (
+                                                    <span className="block text-xs font-normal text-red-600 dark:text-red-400">
+                                                        Não será importado: as partes passam do valor
+                                                    </span>
+                                                )}
                                             </TableCell>
                                         </TableRow>
                                     ))}
                                 </TableBody>
                             </Table>
                         </div>
-                        {previewCosts.some(cost => cost.sharedAmount > 0) && (
+                        {importable.some(cost => cost.sharedAmount > 0) && (
                             <p className="text-xs text-muted-foreground">
                                 As divisões com outras pessoas também serão copiadas, marcadas como ainda não devolvidas.
                             </p>
                         )}
                         <div className="flex justify-end">
-                            <Button onClick={handleImport} disabled={importing || !canSearch} className="px-10">
+                            <Button onClick={handleImport} disabled={importing || !canSearch || importable.length === 0} className="px-10">
                                 {importing ? "Importando..." : "Confirmar Importação"}
                             </Button>
                         </div>

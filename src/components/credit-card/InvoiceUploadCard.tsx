@@ -22,8 +22,6 @@ interface QueuedFile {
 
 const MAX_FILES = 12;
 
-// Extrai mês/ano de nomes no padrão "Nubank_2026-11-16.csv" (data em AAAA-MM-DD).
-// Retorna null se não houver data válida ou se o ano não estiver entre as opções do select.
 function extractPeriodFromFileName(fileName: string, availableYears: string[]): { month: string; year: string } | null {
     const match = fileName.match(/(\d{4})-(\d{2})-(\d{2})/);
     if (!match) return null;
@@ -41,8 +39,8 @@ export function InvoiceUploadCard({ onSuccess }: Props) {
     const fileInputRef = useRef<HTMLInputElement>(null);
 
     const years = useMemo(() => {
-        const current = new Date().getFullYear();
-        return Array.from({ length: current - 2020 + 1 }, (_, i) => (2020 + i).toString()).reverse();
+        const next = new Date().getFullYear() + 1;
+        return Array.from({ length: next - 2020 + 1 }, (_, i) => (2020 + i).toString()).reverse();
     }, []);
 
     const handleFileSelection = (e: React.ChangeEvent<HTMLInputElement>) => {

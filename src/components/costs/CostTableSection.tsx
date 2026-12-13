@@ -11,7 +11,7 @@ import { Checkbox } from "@/shadcn/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shadcn/ui/select";
 import { Pencil, Trash2, Check, CheckCircle2, Circle, X, Loader2, ArrowUp, ArrowDown, ArrowUpDown, CalendarPlus, Tag, Repeat } from "lucide-react";
 import { FieldError } from "@/components/forms/FieldError";
-import { getPercentageError } from "@/utils/form-utils";
+import { getAmountError, getPercentageError, parseDecimal } from "@/utils/form-utils";
 import { CostDescriptionCombobox } from "@/components/forms/CostDescriptionCombobox";
 import { refreshCostDescriptions } from "@/hooks/use-cost-descriptions";
 import { refreshCostCategories } from "@/hooks/use-cost-categories";
@@ -104,7 +104,7 @@ function StatusToggle({ field, checked, pending, onToggle }: { field: ToggleFiel
 }
 
 const sanitizeDecimal = (value: string) => value.replace(/[^0-9.,]/g, "");
-const toNumber = (value: string) => Number(value.replace(",", "."));
+const toNumber = (value: string) => parseDecimal(value) ?? 0;
 
 export function CostTableSection({ year, month, onSummaryUpdate }: Props) {
     const { costs, loading, remove, edit, toggle } = useCosts(year, month);
@@ -168,12 +168,13 @@ export function CostTableSection({ year, month, onSummaryUpdate }: Props) {
     const editPercentageError = editForm?.calculationType === "PERCENTAGE"
         ? getPercentageError(editForm.percentage)
         : undefined;
+    const editAmountError = editForm?.calculationType === "FIXED" ? getAmountError(editForm.amount) : undefined;
     const editAmountMissing = !!editForm && !(editForm.calculationType === "FIXED" ? editForm.amount : editForm.percentage).trim();
     const editIsFixed = editForm?.calculationType === "FIXED";
     const editOwnMode = editIsFixed && shares.mode === "OWN";
     const editAmounts = resolveCostAmounts(editForm?.amount ?? "", shares.rows, editOwnMode ? "OWN" : "TOTAL");
     const editSharesValidation = validateShares(shares.rows, editAmounts.totalCents);
-    const saveDisabled = saving || !!editPercentageError || editAmountMissing || !editDescription.name.trim() || !editSharesValidation.valid;
+    const saveDisabled = saving || !!editPercentageError || !!editAmountError || editAmountMissing || !editDescription.name.trim() || !editSharesValidation.valid;
 
     const handleSave = async (id: number) => {
         if (!editForm || saveDisabled) return;
@@ -293,6 +294,7 @@ export function CostTableSection({ year, month, onSummaryUpdate }: Props) {
                                                     value={editForm.amount}
                                                     onChange={e => setEditForm({ ...editForm, amount: sanitizeDecimal(e.target.value) })}
                                                 />
+                                                <FieldError message={editAmountError} />
                                                 {editOwnMode && <p className="mt-1 text-xs text-muted-foreground">sua parte</p>}
                                             </TableCell>
                                             <TableCell>
@@ -346,6 +348,11 @@ export function CostTableSection({ year, month, onSummaryUpdate }: Props) {
                                                             <span className="text-muted-foreground"> · sua parte {formatBRL(cost.ownAmount)}</span>
                                                         </span>
                                                         <CostSharesIndicator cost={cost} />
+                                                        {cost.ownAmount < 0 && (
+                                                            <span className="text-xs text-red-600 dark:text-red-400">
+                                                                As partes passam do valor. Edite a divisão.
+                                                            </span>
+                                                        )}
                                                     </div>
                                                 ) : formatBRL(cost.amount)}
                                             </TableCell>

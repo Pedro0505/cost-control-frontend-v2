@@ -13,7 +13,8 @@ import { invalidateData } from "@/lib/data-invalidation";
 import { ContractDiff, MonthDiff, SyncImportResult, SyncPackage } from "@/types/sync";
 import { formatBRL } from "@/utils/currency-utils";
 import { formatDateString } from "@/utils/date-utils";
-import { buildSyncDiff, contractLabel, diffCategories, findNewPeople, money, monthKey, monthLabel, sourceLabel } from "@/utils/sync-diff";
+import { reconcileContracts } from "@/utils/sync-contracts";
+import { buildSyncDiff, contractKeyLabel, contractLabel, diffCategories, findNewPeople, money, monthKey, monthLabel, sourceLabel } from "@/utils/sync-diff";
 
 interface Props {
     local: SyncPackage;
@@ -45,24 +46,33 @@ function contractDetails(diff: ContractDiff) {
     return details;
 }
 
-export function SyncPreview({ local, incoming, fileName, onImported }: Props) {
-    const diff = useMemo(() => buildSyncDiff(local, incoming), [local, incoming]);
-    const [selected, setSelected] = useState<Set<string>>(
-        () => new Set(diff.months.filter(selectableMonth).map(m => monthKey(m.year, m.month)))
+export function SyncPreview({ local: localPackage, incoming: incomingPackage, fileName, onImported }: Props) {
+    const [restoreDeleted, setRestoreDeleted] = useState(false);
+    const [applyDeletions, setApplyDeletions] = useState(true);
+    const reconciliation = useMemo(
+        () => reconcileContracts(localPackage, incomingPackage, { restoreDeleted, applyDeletions }),
+        [localPackage, incomingPackage, restoreDeleted, applyDeletions]
     );
+    const { local, incoming, renames, removals, deletedHere, archivedMonths } = reconciliation;
+    const diff = useMemo(() => buildSyncDiff(local, incoming), [local, incoming]);
+    const [unselected, setUnselected] = useState<Set<string>>(() => new Set());
     const [updateContracts, setUpdateContracts] = useState(true);
     const [confirmOpen, setConfirmOpen] = useState(false);
     const [importing, setImporting] = useState(false);
 
     const selectable = diff.months.filter(selectableMonth);
+    const selected = new Set(selectable.map(m => monthKey(m.year, m.month)).filter(key => !unselected.has(key)));
     const fileMonths = diff.months.filter(m => m.status !== "local-only");
-    const localOnly = diff.months.filter(m => m.status === "local-only");
+    const archived = diff.months.filter(m => archivedMonths.includes(monthKey(m.year, m.month)));
+    const localOnly = diff.months.filter(m => m.status === "local-only" && !archived.includes(m));
+    const appliedRemovals = applyDeletions ? removals : [];
+    const removalKeys = new Set(appliedRemovals.map(c => c.key));
     const chosen = selectable.filter(m => selected.has(monthKey(m.year, m.month)));
     const chosenNew = chosen.filter(m => m.status === "new");
     const chosenReplace = chosen.filter(m => m.status === "replace");
     const newContracts = diff.contracts.filter(c => c.status === "added");
     const changedContracts = diff.contracts.filter(c => c.status === "changed");
-    const visibleContracts = diff.contracts.filter(c => c.status !== "same");
+    const visibleContracts = diff.contracts.filter(c => c.status !== "same" && !removals.some(r => r.key === c.key));
     const sameContracts = diff.contracts.filter(c => c.status === "same").length;
 
     const chosenKeys = new Set(chosen.map(m => monthKey(m.year, m.month)));
@@ -79,13 +89,14 @@ export function SyncPreview({ local, incoming, fileName, onImported }: Props) {
         { added: 0, changed: 0, removed: 0, balance: 0 }
     );
 
-    const hasWork = chosen.length > 0 || newContracts.length > 0 || (updateContracts && changedContracts.length > 0);
+    const hasWork = chosen.length > 0 || newContracts.length > 0 || (updateContracts && changedContracts.length > 0)
+        || renames.length > 0 || appliedRemovals.length > 0;
 
     const toggle = (key: string, checked: boolean) =>
-        setSelected(prev => {
+        setUnselected(prev => {
             const next = new Set(prev);
-            if (checked) next.add(key);
-            else next.delete(key);
+            if (checked) next.delete(key);
+            else next.add(key);
             return next;
         });
 
@@ -95,7 +106,9 @@ export function SyncPreview({ local, incoming, fileName, onImported }: Props) {
             const result = await syncService.importPackage({
                 data: incoming,
                 months: chosen.map(m => ({ year: m.year, month: m.month })),
-                updateContracts
+                updateContracts,
+                deleteContracts: [...removalKeys],
+                renameContracts: renames.map(({ from, to }) => ({ from, to }))
             });
             invalidateData("contracts", "incomes", "costs", "financial-balance", "periods");
             toast.success("Dados sincronizados", {
@@ -115,6 +128,12 @@ export function SyncPreview({ local, incoming, fileName, onImported }: Props) {
         changedContracts.length > 0 && (updateContracts
             ? `${plural(changedContracts.length, "contrato existente vai ser atualizado", "contratos existentes vão ser atualizados")} com os valores do arquivo.`
             : `${plural(changedContracts.length, "contrato tem", "contratos têm")} valores diferentes, mas vão ficar como estão aqui.`),
+        ...renames.map(r => `O início do contrato ${contractKeyLabel(r.from)} vai mudar para ${contractKeyLabel(r.to).split(" desde ")[1]}.`),
+        appliedRemovals.length > 0 && `${plural(appliedRemovals.length, "contrato apagado no arquivo vai ser apagado aqui", "contratos apagados no arquivo vão ser apagados aqui")}, com as rendas dele${appliedRemovals.length === 1 ? "" : "s"}: ${appliedRemovals.map(contractLabel).join(", ")}.`,
+        archived.length > 0 && `${plural(archived.length, "mês que só esse período cobria sai", "meses que só esse período cobria saem")} junto: ${archived.map(m => monthLabel(m.year, m.month)).join(", ")}.`,
+        deletedHere.length > 0 && (restoreDeleted
+            ? `${plural(deletedHere.length, "contrato que você apagou aqui vai voltar", "contratos que você apagou aqui vão voltar")}: ${deletedHere.map(contractLabel).join(", ")}.`
+            : `${plural(deletedHere.length, "contrato do arquivo foi apagado aqui e não vai voltar", "contratos do arquivo foram apagados aqui e não vão voltar")}: ${deletedHere.map(contractLabel).join(", ")}.`),
         newPeople.length > 0 && `${plural(newPeople.length, "pessoa nova entra", "pessoas novas entram")} na divisão de gastos: ${newPeople.join(", ")}.`,
         categoryDiff.newCategories.length > 0 && `${plural(categoryDiff.newCategories.length, "categoria nova vai ser criada", "categorias novas vão ser criadas")}: ${categoryDiff.newCategories.join(", ")}.`,
         categoryDiff.reassigned.length > 0 && `${plural(categoryDiff.reassigned.length, "descrição recebe", "descrições recebem")} a categoria do arquivo (vale para todos os meses).`,
@@ -154,12 +173,23 @@ export function SyncPreview({ local, incoming, fileName, onImported }: Props) {
                 </div>
             </div>
 
-            {visibleContracts.length > 0 && (
+            {(visibleContracts.length > 0 || removals.length > 0 || deletedHere.length > 0) && (
                 <section className="rounded-xl border bg-card p-5 shadow-sm space-y-3">
                     <h3 className="flex items-center gap-2 font-semibold">
                         <Briefcase className="h-4 w-4 text-muted-foreground" /> Contratos
                     </h3>
                     <ul className="divide-y divide-slate-100 dark:divide-border">
+                        {removals.map(contract => (
+                            <ChangeItem
+                                key={contract.key}
+                                kind={applyDeletions ? "removed" : "same"}
+                                title={contractLabel(contract)}
+                                details={[applyDeletions ? "apagado no arquivo, vai ser apagado aqui" : "apagado no arquivo, mas continua aqui"]}
+                            />
+                        ))}
+                        {!restoreDeleted && deletedHere.map(contract => (
+                            <ChangeItem key={contract.key} kind="same" title={contractLabel(contract)} details={["apagado aqui, não vai voltar"]} />
+                        ))}
                         {visibleContracts.map(c => (
                             <ChangeItem
                                 key={c.key}
@@ -172,6 +202,18 @@ export function SyncPreview({ local, incoming, fileName, onImported }: Props) {
                         ))}
                     </ul>
                     {sameContracts > 0 && <p className="text-xs text-muted-foreground">{plural(sameContracts, "contrato igual", "contratos iguais")} nos dois lados.</p>}
+                    {removals.length > 0 && (
+                        <label className="flex items-center gap-2 text-sm">
+                            <Checkbox checked={applyDeletions} onCheckedChange={v => setApplyDeletions(!!v)} disabled={importing} />
+                            Apagar aqui os contratos que foram apagados no arquivo
+                        </label>
+                    )}
+                    {deletedHere.length > 0 && (
+                        <label className="flex items-center gap-2 text-sm">
+                            <Checkbox checked={restoreDeleted} onCheckedChange={v => setRestoreDeleted(!!v)} disabled={importing} />
+                            Trazer de volta os contratos que você apagou aqui
+                        </label>
+                    )}
                     {changedContracts.length > 0 && (
                         <label className="flex items-center gap-2 text-sm">
                             <Checkbox checked={updateContracts} onCheckedChange={v => setUpdateContracts(!!v)} disabled={importing} />
@@ -179,7 +221,7 @@ export function SyncPreview({ local, incoming, fileName, onImported }: Props) {
                         </label>
                     )}
                     <p className="text-xs text-muted-foreground">
-                        Contratos que só existem no arquivo sempre são criados, porque as rendas dependem deles. Rendas de meses não marcados não são recalculadas.
+                        Contratos novos do arquivo sempre são criados, porque as rendas dependem deles. Rendas de meses não marcados não são recalculadas.
                     </p>
                 </section>
             )}
@@ -220,10 +262,10 @@ export function SyncPreview({ local, incoming, fileName, onImported }: Props) {
                     <h3 className="font-semibold">Meses do arquivo</h3>
                     {selectable.length > 0 && (
                         <div className="flex gap-2">
-                            <Button size="sm" variant="outline" disabled={importing} onClick={() => setSelected(new Set(selectable.map(m => monthKey(m.year, m.month))))}>
+                            <Button size="sm" variant="outline" disabled={importing} onClick={() => setUnselected(new Set())}>
                                 Marcar todos com diferença
                             </Button>
-                            <Button size="sm" variant="ghost" disabled={importing} onClick={() => setSelected(new Set())}>
+                            <Button size="sm" variant="ghost" disabled={importing} onClick={() => setUnselected(new Set(selectable.map(m => monthKey(m.year, m.month))))}>
                                 Desmarcar
                             </Button>
                         </div>
@@ -268,7 +310,7 @@ export function SyncPreview({ local, incoming, fileName, onImported }: Props) {
             <ConfirmDialog
                 open={confirmOpen}
                 title="Confirmar sincronização?"
-                description="Os dados daqui serão trocados pelos do arquivo nos meses marcados. Essa ação não pode ser desfeita."
+                description="Os dados daqui serão trocados pelos do arquivo nos meses marcados. Antes disso, uma cópia de segurança é guardada para você poder desfazer."
                 confirmLabel="Sim, trazer dados"
                 onCancel={() => setConfirmOpen(false)}
                 onConfirm={handleImport}

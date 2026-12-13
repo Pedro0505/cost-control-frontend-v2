@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, FormEvent } from "react";
+import { useEffect, useState, FormEvent } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/shadcn/ui/card";
 import { Button } from "@/shadcn/ui/button";
@@ -12,12 +12,12 @@ import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { FieldError } from "@/components/forms/FieldError";
 import { handleFormApiError } from "@/utils/error-handler";
 import { EMAIL_REGEX } from "@/utils/form-utils";
+import { MIN_PASSWORD_LENGTH } from "@/utils/password-form";
 
 type AuthField = "username" | "email" | "password";
 type AuthErrors = Partial<Record<AuthField, string>>;
 
 const AUTH_FIELDS: readonly AuthField[] = ["username", "email", "password"];
-const MIN_PASSWORD_LENGTH = 6;
 
 export default function AuthPage() {
     const [isLogin, setIsLogin] = useState(true);
@@ -26,6 +26,11 @@ export default function AuthPage() {
     const [password, setPassword] = useState("");
     const [errors, setErrors] = useState<AuthErrors>({});
     const { login, register, loading } = useAuth();
+    const [sessionExpired, setSessionExpired] = useState(false);
+
+    useEffect(() => {
+        setSessionExpired(new URLSearchParams(window.location.search).get("sessao") === "expirada");
+    }, []);
 
     const clearError = (field: AuthField) => setErrors(prev => ({ ...prev, [field]: undefined }));
 
@@ -89,6 +94,11 @@ export default function AuthPage() {
                 </CardHeader>
 
                 <CardContent className="pt-6">
+                    {sessionExpired && (
+                        <p role="status" className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
+                            Sua sessão expirou. Entre novamente para continuar.
+                        </p>
+                    )}
                     <form onSubmit={handleSubmit} className="space-y-4" noValidate>
                         {!isLogin && (
                             <div className="space-y-2">

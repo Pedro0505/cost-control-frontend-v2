@@ -27,8 +27,6 @@ type Props = {
 export function ThemeToggle({ className }: Props) {
     const { theme, setTheme } = useTheme();
     const [mounted, setMounted] = useState(false);
-
-    // O tema salvo só é conhecido no cliente; evita marcar a opção errada na hidratação.
     useEffect(() => setMounted(true), []);
 
     return (
@@ -43,7 +41,6 @@ export function ThemeToggle({ className }: Props) {
                         className
                     )}
                 >
-                    {/* Os ícones trocam via CSS, então não há "piscar" antes da hidratação */}
                     <Sun className="h-[1.1rem] w-[1.1rem] rotate-0 scale-100 transition-transform duration-300 dark:-rotate-90 dark:scale-0" />
                     <Moon className="absolute h-[1.1rem] w-[1.1rem] rotate-90 scale-0 transition-transform duration-300 dark:rotate-0 dark:scale-100" />
                     <span className="sr-only">Alterar tema</span>

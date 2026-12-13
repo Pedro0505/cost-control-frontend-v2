@@ -55,11 +55,14 @@ export function CostCategoryManagerDialog({ open: controlledOpen, onOpenChange }
         invalidateData("costs");
     };
 
+    const { refresh: refreshCategories } = categories;
+    const { refresh: refreshDescriptions } = descriptions;
+
     useEffect(() => {
         if (!open) return;
-        categories.refresh();
-        descriptions.refresh();
-    }, [open]);
+        refreshCategories();
+        refreshDescriptions();
+    }, [open, refreshCategories, refreshDescriptions]);
 
     const handleOpenChange = (next: boolean) => {
         setOpen(next);

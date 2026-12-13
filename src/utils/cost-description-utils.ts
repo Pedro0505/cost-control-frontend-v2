@@ -9,15 +9,12 @@ export interface CatalogEntry {
 export const cleanCostDescriptionName = (name: string): string => name.trim().replace(/\s+/g, " ");
 
 export const normalizeCostDescriptionName = (name: string): string =>
-    cleanCostDescriptionName(name).toLocaleLowerCase("pt-BR");
-
-const foldForSearch = (value: string): string =>
-    normalizeCostDescriptionName(value).normalize("NFD").replace(/[̀-ͯ]/g, "");
+    cleanCostDescriptionName(name).normalize("NFD").replace(/\p{Mn}+/gu, "").toLowerCase();
 
 export const filterCostDescriptions = <T extends CatalogEntry>(items: T[], query: string): T[] => {
-    const folded = foldForSearch(query);
+    const folded = normalizeCostDescriptionName(query);
     if (!folded) return items;
-    return items.filter(item => foldForSearch(item.name).includes(folded));
+    return items.filter(item => normalizeCostDescriptionName(item.name).includes(folded));
 };
 
 export const findEquivalentCostDescription = <T extends CatalogEntry>(

@@ -16,7 +16,10 @@ export function useDescriptionMappings() {
 
     const reorderingRef = useRef(false);
     const mappingsRef = useRef<DescriptionMapping[]>([]);
-    mappingsRef.current = mappings;
+
+    useEffect(() => {
+        mappingsRef.current = mappings;
+    }, [mappings]);
 
     const refetch = useCallback(async () => {
         try {

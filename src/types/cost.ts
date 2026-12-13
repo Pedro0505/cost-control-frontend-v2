@@ -78,6 +78,7 @@ export interface PreviewImportCosts {
     description: string;
     costDescriptionId: number;
     sharedAmount: number;
+    sharesExceedAmount: boolean;
 }
 
 export const calculationTypeLabels: Record<Cost["calculationType"], string> = {

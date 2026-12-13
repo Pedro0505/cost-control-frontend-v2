@@ -16,10 +16,11 @@ import {
     SyncPackage,
     SyncPjWork
 } from "@/types/sync";
+import { normalizeCostDescriptionName } from "@/utils/cost-description-utils";
 import { formatBRL, toCents } from "@/utils/currency-utils";
 import { allMonths, formatDateString } from "@/utils/date-utils";
 
-export const normalizeName = (value: string) => value.trim().replace(/ +/g, " ").toLowerCase();
+export const normalizeName = normalizeCostDescriptionName;
 
 export const toNumber = (value: string | number | null | undefined) => Number(value ?? 0) || 0;
 
@@ -78,6 +79,9 @@ export function parseSyncPackage(raw: string): SyncPackage {
         version: Number(json.version),
         source: text(json.source),
         exportedAt: text(json.exportedAt),
+        deletedContracts: Array.isArray(json.deletedContracts)
+            ? (json.deletedContracts as Record<string, unknown>[]).map(d => ({ key: text(d.key), replacedBy: asNullableString(d.replacedBy) }))
+            : null,
         people: (Array.isArray(json.people) ? json.people : []).map(text),
         categories: categories
             ? categories.map(c => ({

@@ -58,6 +58,16 @@ export interface SyncMonth {
     pjWorks: SyncPjWork[];
 }
 
+export interface SyncDeletedContract {
+    key: string;
+    replacedBy: string | null;
+}
+
+export interface SyncContractRename {
+    from: string;
+    to: string;
+}
+
 export interface SyncPackage {
     format: typeof SYNC_FORMAT;
     version: number;
@@ -67,6 +77,7 @@ export interface SyncPackage {
     people: string[];
     categories: SyncCategory[] | null;
     months: SyncMonth[];
+    deletedContracts: SyncDeletedContract[] | null;
 }
 
 export interface SyncMonthRef {
@@ -78,16 +89,36 @@ export interface SyncImportInput {
     data: SyncPackage;
     months: SyncMonthRef[];
     updateContracts: boolean;
+    deleteContracts: string[];
+    renameContracts: SyncContractRename[];
 }
 
 export interface SyncImportResult {
     monthsReplaced: number;
     contractsCreated: number;
     contractsUpdated: number;
+    contractsDeleted: number;
     incomesImported: number;
     costsImported: number;
     peopleCreated: number;
     categoriesCreated: number;
+}
+
+export interface SyncBackup {
+    id: number;
+    createdAt: string;
+    reason: "IMPORT" | "RESTORE";
+    monthCount: number;
+    contractCount: number;
+}
+
+export interface SyncReconciliation {
+    local: SyncPackage;
+    incoming: SyncPackage;
+    renames: (SyncContractRename & { previousInitDate: string })[];
+    removals: SyncContract[];
+    deletedHere: SyncContract[];
+    archivedMonths: string[];
 }
 
 export type ItemChangeKind = "added" | "removed" | "changed" | "same";

@@ -154,7 +154,7 @@ export function IncomePanel() {
             <ConfirmDialog
                 open={deleting !== null}
                 title="Excluir renda?"
-                description="Os custos percentuais do mês serão recalculados."
+                description="Os custos percentuais do mês serão recalculados. Se esta for a única renda do mês, os gastos continuam lá, mas não dá para lançar novos até cadastrar outra."
                 confirmLabel="Excluir"
                 onCancel={() => setDeleting(null)}
                 onConfirm={() => deleteIncome(deleting!.id)}

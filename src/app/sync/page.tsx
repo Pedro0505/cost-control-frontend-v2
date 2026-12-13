@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { ArrowLeftRight, Cable, Download, FileJson, Inbox, Loader2, Upload, Wifi, X } from "lucide-react";
 import { Button } from "@/shadcn/ui/button";
 import { PairedDevicesCard } from "@/components/sync/PairedDevicesCard";
+import { SyncBackupsCard } from "@/components/sync/SyncBackupsCard";
 import { SyncPreview } from "@/components/sync/SyncPreview";
 import { syncService } from "@/services/sync";
 import { SyncImportResult, SyncInbox, SyncPackage } from "@/types/sync";
@@ -44,11 +45,15 @@ export default function SyncPage() {
     const [error, setError] = useState<string | null>(null);
     const [loaded, setLoaded] = useState<Loaded | null>(null);
     const [lastResult, setLastResult] = useState<SyncImportResult | null>(null);
+    const [backupsVersion, setBackupsVersion] = useState(0);
     const [inbox, setInbox] = useState<SyncInbox | null>(null);
     const inputRef = useRef<HTMLInputElement>(null);
     const openedInboxRef = useRef<string | null>(null);
     const loadedRef = useRef<Loaded | null>(null);
-    loadedRef.current = loaded;
+
+    useEffect(() => {
+        loadedRef.current = loaded;
+    }, [loaded]);
 
     const openInbox = useCallback(async (entry: SyncInbox) => {
         setError(null);
@@ -136,11 +141,19 @@ export default function SyncPage() {
 
     const handleImported = async (result: SyncImportResult) => {
         setLastResult(result);
+        setBackupsVersion(version => version + 1);
         if (!loaded) return;
         if (loaded.fromInbox) {
             await syncService.clearInbox();
             setInbox(null);
         }
+        const local = await syncService.exportPackage();
+        setLoaded({ ...loaded, local });
+    };
+
+    const handleRestored = async () => {
+        setLastResult(null);
+        if (!loaded) return;
         const local = await syncService.exportPackage();
         setLoaded({ ...loaded, local });
     };
@@ -159,6 +172,8 @@ export default function SyncPage() {
                     </div>
 
                     <PairedDevicesCard />
+
+                    <SyncBackupsCard refreshKey={backupsVersion} onRestored={handleRestored} />
 
                     <h2 className="pt-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground flex items-center gap-2">
                         <FileJson className="h-4 w-4" /> Por arquivo
@@ -218,7 +233,7 @@ export default function SyncPage() {
                 {lastResult && (
                     <div className="rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-800 dark:border-green-500/30 dark:bg-green-500/10 dark:text-green-300">
                         Sincronização concluída: {lastResult.monthsReplaced} meses atualizados, {lastResult.incomesImported} rendas e {lastResult.costsImported} gastos gravados,
-                        {" "}{lastResult.contractsCreated} contratos criados, {lastResult.contractsUpdated} atualizados e {lastResult.peopleCreated} pessoas novas e {lastResult.categoriesCreated ?? 0} categorias novas.
+                        {" "}{lastResult.contractsCreated} contratos criados, {lastResult.contractsUpdated} atualizados, {lastResult.contractsDeleted} apagados, {lastResult.peopleCreated} pessoas novas e {lastResult.categoriesCreated ?? 0} categorias novas.
                         A prévia abaixo já mostra o estado atual.
                     </div>
                 )}

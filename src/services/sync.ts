@@ -1,5 +1,5 @@
 import { api } from "@/services/http";
-import { SyncDevice, SyncDeviceCreated, SyncImportInput, SyncImportResult, SyncInbox, SyncNetwork, SyncPackage } from "@/types/sync";
+import { SyncBackup, SyncDevice, SyncDeviceCreated, SyncImportInput, SyncImportResult, SyncInbox, SyncNetwork, SyncPackage } from "@/types/sync";
 
 export const syncService = {
     async exportPackage(): Promise<SyncPackage> {
@@ -10,6 +10,15 @@ export const syncService = {
     async importPackage(input: SyncImportInput): Promise<SyncImportResult> {
         const { data } = await api.post<SyncImportResult>("/sync/import", input);
         return data;
+    },
+
+    async listBackups(): Promise<SyncBackup[]> {
+        const { data } = await api.get<SyncBackup[]>("/sync/backups");
+        return data;
+    },
+
+    async restoreBackup(id: number): Promise<void> {
+        await api.post(`/sync/backups/${id}/restore`);
     },
 
     async listDevices(): Promise<SyncDevice[]> {
