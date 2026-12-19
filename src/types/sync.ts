@@ -112,6 +112,11 @@ export interface SyncBackup {
     contractCount: number;
 }
 
+export interface SyncBackupDetails {
+    before: SyncPackage;
+    after: SyncPackage;
+}
+
 export interface SyncReconciliation {
     local: SyncPackage;
     incoming: SyncPackage;

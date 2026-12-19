@@ -61,7 +61,7 @@ export function CategoryPieChart({ data: rawData, loading }: Props) {
     const chartTheme = useChartTheme();
     const data = rawData?.map(item => ({ ...item, normalizedDescription: item.normalizedDescription ?? FALLBACK_CATEGORY }));
 
-    if (loading) {
+    if (loading && (!data || data.length === 0)) {
         return (
             <Card className="bg-card shadow-sm border-slate-100 dark:border-border rounded-2xl h-full">
                 <CardContent className="h-[380px] flex items-center justify-center">
@@ -76,7 +76,7 @@ export function CategoryPieChart({ data: rawData, loading }: Props) {
     }
 
     return (
-        <Card className="bg-card shadow-sm border-slate-100 dark:border-border rounded-2xl overflow-hidden flex flex-col h-full">
+        <Card aria-busy={loading} className={`bg-card shadow-sm border-slate-100 dark:border-border rounded-2xl overflow-hidden flex flex-col h-full transition-opacity ${loading ? "opacity-60" : ""}`}>
             <CardHeader className="border-b border-slate-50 dark:border-border pb-4">
                 <CardTitle className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100">
                     <PieChartIcon className="w-5 h-5 text-indigo-500" />

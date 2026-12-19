@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useState } from "react";
+import { Fragment, useState, type JSX } from "react";
 import { ArrowRight, ChevronDown, ChevronRight } from "lucide-react";
 import { Checkbox } from "@/shadcn/ui/checkbox";
 import { ItemDiff, MonthDiff, MonthStatus, SyncCost, SyncIncome, SyncPjWork } from "@/types/sync";

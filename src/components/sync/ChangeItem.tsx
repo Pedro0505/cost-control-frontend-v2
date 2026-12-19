@@ -15,6 +15,13 @@ const markerIcons: Record<ItemChangeKind, typeof Plus> = {
     same: Minus
 };
 
+export const pastChangeKindLabels: Record<ItemChangeKind, string> = {
+    added: "Entrou",
+    removed: "Saiu",
+    changed: "Mudou",
+    same: "Ficou igual"
+};
+
 export const changeKindLabels: Record<ItemChangeKind, string> = {
     added: "Vai entrar",
     removed: "Vai sair",
@@ -28,9 +35,10 @@ interface Props {
     value?: string;
     details?: string[];
     changes?: FieldChange[];
+    labels?: Record<ItemChangeKind, string>;
 }
 
-export function ChangeItem({ kind, title, value, details = [], changes = [] }: Props) {
+export function ChangeItem({ kind, title, value, details = [], changes = [], labels = changeKindLabels }: Props) {
     const Icon = markerIcons[kind];
     const muted = kind === "removed" || kind === "same";
 
@@ -38,8 +46,8 @@ export function ChangeItem({ kind, title, value, details = [], changes = [] }: P
         <li className="flex gap-3 py-2">
             <span
                 className={`mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${markerStyles[kind]}`}
-                aria-label={changeKindLabels[kind]}
-                title={changeKindLabels[kind]}
+                aria-label={labels[kind]}
+                title={labels[kind]}
             >
                 <Icon className="h-3 w-3" />
             </span>

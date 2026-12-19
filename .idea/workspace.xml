@@ -4,14 +4,18 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="5d492355-a6fd-4053-909c-39fd8ced7b26" name="Changes" comment="feat: Melhorias gerais">
+    <list default="true" id="5d492355-a6fd-4053-909c-39fd8ced7b26" name="Changes" comment="feat: Adicionando sync de merge">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/app/sync/page.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/app/sync/page.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/package-lock.json" beforeDir="false" afterPath="$PROJECT_DIR$/package-lock.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/package.json" beforeDir="false" afterPath="$PROJECT_DIR$/package.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/app/credit-card/page.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/app/credit-card/page.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/components/credit-card/CategoryPieChart.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/components/credit-card/CategoryPieChart.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/components/credit-card/InstallmentPieChart.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/components/credit-card/InstallmentPieChart.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/components/sync/ChangeItem.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/components/sync/ChangeItem.tsx" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/components/sync/MonthDiffCard.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/components/sync/MonthDiffCard.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/components/sync/SyncBackupsCard.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/components/sync/SyncBackupsCard.tsx" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/services/sync.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/services/sync.ts" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/types/sync.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/types/sync.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/utils/sync-contracts.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/utils/sync-contracts.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/utils/sync-diff.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/utils/sync-diff.ts" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -219,7 +223,10 @@
       <workItem from="1797023187074" duration="2716000" />
       <workItem from="1797077311926" duration="639000" />
       <workItem from="1797115480086" duration="1706000" />
-      <workItem from="1797165628639" duration="2900000" />
+      <workItem from="1797165628639" duration="5084000" />
+      <workItem from="1797334425752" duration="254000" />
+      <workItem from="1797461877683" duration="836000" />
+      <workItem from="1797638546499" duration="861000" />
     </task>
     <task id="LOCAL-00001" summary="feat: remove wrong file from git">
       <option name="closed" value="true" />
@@ -325,7 +332,15 @@
       <option name="project" value="LOCAL" />
       <updated>1797169110113</updated>
     </task>
-    <option name="localTasksCounter" value="14" />
+    <task id="LOCAL-00014" summary="feat: Adicionando sync de merge">
+      <option name="closed" value="true" />
+      <created>1797179829128</created>
+      <option name="number" value="00014" />
+      <option name="presentableId" value="LOCAL-00014" />
+      <option name="project" value="LOCAL" />
+      <updated>1797179829128</updated>
+    </task>
+    <option name="localTasksCounter" value="15" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
@@ -345,7 +360,8 @@
     <MESSAGE value="feat: Adicionando lógica de gastos compartilhados" />
     <MESSAGE value="feat: Adicionando categorias e sync entre app e front e back" />
     <MESSAGE value="feat: Melhorias gerais" />
-    <option name="LAST_COMMIT_MESSAGE" value="feat: Melhorias gerais" />
+    <MESSAGE value="feat: Adicionando sync de merge" />
+    <option name="LAST_COMMIT_MESSAGE" value="feat: Adicionando sync de merge" />
   </component>
   <component name="XDebuggerManager">
     <breakpoint-manager>

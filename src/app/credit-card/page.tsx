@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { InvoiceUploadCard } from "@/components/credit-card/InvoiceUploadCard";
 import { ExpenseTable } from "@/components/credit-card/ExpenseTable";
 import { EvolutionLineChart } from "@/components/credit-card/EvolutionLineChart";
@@ -23,7 +23,7 @@ import { useInstallmentPercentage } from "@/hooks/use-installment-percentage";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shadcn/ui/select";
 import { Button } from "@/shadcn/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shadcn/ui/card";
-import { FileText, Loader2, Filter, RefreshCw, TrendingUp, BarChart3, ListOrdered } from "lucide-react";
+import { ChevronLeft, ChevronRight, FileText, Loader2, Filter, RefreshCw, TrendingUp, BarChart3, ListOrdered } from "lucide-react";
 
 export default function CreditCardPage() {
     const { availableData, refreshAvailable } = useAvailableMonths();
@@ -36,17 +36,28 @@ export default function CreditCardPage() {
     const [filterYear, setFilterYear] = useState<string>("");
     const [filterMonth, setFilterMonth] = useState<string>("");
     const [hasFiltered, setHasFiltered] = useState(false);
+    const hasAutoSelected = useRef(false);
+
+    const orderedPeriods = useMemo(
+        () =>
+            availableData
+                .flatMap(y => (y.availableMonth ?? []).map(m => ({ year: y.availableYear, month: m.value })))
+                .sort((a, b) => a.year - b.year || a.month - b.month),
+        [availableData]
+    );
+
+    const applyPeriod = useCallback(async (year: number, month: number) => {
+        await Promise.all([
+            fetchExpenses(year, month),
+            fetchPercentage(year, month),
+            fetchInstallment(year, month)
+        ]);
+        setHasFiltered(true);
+    }, [fetchExpenses, fetchPercentage, fetchInstallment]);
 
     const handleFilterTable = async () => {
         if (filterYear && filterMonth) {
-            const yearNum = parseInt(filterYear);
-            const monthNum = parseInt(filterMonth);
-            await Promise.all([
-                fetchExpenses(yearNum, monthNum),
-                fetchPercentage(yearNum, monthNum),
-                fetchInstallment(yearNum, monthNum)
-            ]);
-            setHasFiltered(true);
+            await applyPeriod(parseInt(filterYear), parseInt(filterMonth));
         }
     };
 
@@ -63,8 +74,9 @@ export default function CreditCardPage() {
     };
 
     const handleYearChange = (value: string) => {
+        const yearPeriods = orderedPeriods.filter(p => p.year.toString() === value);
         setFilterYear(value);
-        setFilterMonth("");
+        setFilterMonth(yearPeriods[0]?.month.toString() ?? "");
     };
 
     const handleMonthChange = (value: string) => {
@@ -74,6 +86,37 @@ export default function CreditCardPage() {
     const { reprocess, isReprocessing } = useReprocessDescriptions(handleRefreshAll);
 
     const currentYearMonths = availableData.find(d => d.availableYear.toString() === filterYear)?.availableMonth || [];
+
+    const currentIndex = orderedPeriods.findIndex(p => p.year.toString() === filterYear && p.month.toString() === filterMonth);
+    const prevPeriod = currentIndex > 0 ? orderedPeriods[currentIndex - 1] : undefined;
+    const nextPeriod = currentIndex >= 0 ? orderedPeriods[currentIndex + 1] : undefined;
+    const isNavigationBusy = loading || loadingPercentage || loadingInstallment || isReprocessing;
+
+    const goTo = async (period?: { year: number; month: number }) => {
+        if (!period) return;
+        setFilterYear(period.year.toString());
+        setFilterMonth(period.month.toString());
+        await applyPeriod(period.year, period.month);
+    };
+
+    useEffect(() => {
+        const latestPeriod = orderedPeriods[orderedPeriods.length - 1];
+        if (hasAutoSelected.current || !latestPeriod) return;
+
+        hasAutoSelected.current = true;
+
+        const openLatestInvoice = async () => {
+            setFilterYear(latestPeriod.year.toString());
+            setFilterMonth(latestPeriod.month.toString());
+            try {
+                await applyPeriod(latestPeriod.year, latestPeriod.month);
+            } catch (error) {
+                console.error("Erro ao carregar a última fatura", error);
+            }
+        };
+
+        openLatestInvoice();
+    }, [orderedPeriods, applyPeriod]);
 
     return (
         <div className="min-h-screen bg-slate-50/50 dark:bg-transparent p-6 md:p-12">
@@ -126,7 +169,7 @@ export default function CreditCardPage() {
                             <Filter className="w-5 h-5 text-indigo-500" /> Gastos Detalhados
                         </h2>
 
-                        <div className="flex items-center gap-3">
+                        <div className="flex flex-wrap items-center gap-3">
                             <Button
                                 variant="outline"
                                 asChild
@@ -148,6 +191,17 @@ export default function CreditCardPage() {
                             </Button>
 
                             <div className="h-6 w-[1px] bg-slate-200 dark:bg-border mx-1" />
+
+                            <Button
+                                variant="outline"
+                                size="icon"
+                                className="h-10 w-10 bg-card"
+                                disabled={isNavigationBusy || !prevPeriod}
+                                onClick={() => goTo(prevPeriod)}
+                                aria-label="Mês anterior"
+                            >
+                                <ChevronLeft className="h-4 w-4" />
+                            </Button>
 
                             <Select
                                 value={filterYear || ""}
@@ -190,6 +244,17 @@ export default function CreditCardPage() {
                             >
                                 {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Filtrar"}
                             </Button>
+
+                            <Button
+                                variant="outline"
+                                size="icon"
+                                className="h-10 w-10 bg-card"
+                                disabled={isNavigationBusy || !nextPeriod}
+                                onClick={() => goTo(nextPeriod)}
+                                aria-label="Próximo mês"
+                            >
+                                <ChevronRight className="h-4 w-4" />
+                            </Button>
                         </div>
                     </div>
 
@@ -206,13 +271,15 @@ export default function CreditCardPage() {
                         </div>
                     )}
 
-                    {loading ? (
+                    {loading && expenses.length === 0 ? (
                         <div className="py-20 flex flex-col items-center gap-4 bg-card/50 rounded-3xl border border-dashed border-slate-200 dark:border-border">
                             <Loader2 className="w-10 h-10 text-slate-400 animate-spin" />
                             <p className="text-slate-400 font-medium text-center">Carregando dados...</p>
                         </div>
                     ) : hasFiltered && expenses.length > 0 ? (
-                        <ExpenseTable expenses={expenses} />
+                        <div aria-busy={loading} className={`transition-opacity ${loading ? "opacity-60 pointer-events-none" : ""}`}>
+                            <ExpenseTable expenses={expenses} />
+                        </div>
                     ) : (
                         <div className="py-20 flex flex-col items-center gap-4 bg-card/50 rounded-3xl border border-dashed border-slate-200 dark:border-border">
                             <FileText className="w-12 h-12 text-slate-200 dark:text-slate-700" />
