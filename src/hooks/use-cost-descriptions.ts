@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useSyncExternalStore } from "react";
-import Cookies from "js-cookie";
+import { currentSession } from "@/lib/session";
 import { costDescriptionService } from "@/services/cost-description";
 import { CostDescription } from "@/types/cost-description";
 import { cleanCostDescriptionName, sortCostDescriptions, upsertCostDescription } from "@/utils/cost-description-utils";
@@ -13,7 +13,7 @@ interface CostDescriptionState {
 }
 
 let state: CostDescriptionState = { items: [], loading: false, loaded: false };
-let loadedForToken: string | undefined;
+let loadedForSession: number | undefined;
 let pending: Promise<void> | null = null;
 const subscribers = new Set<() => void>();
 
@@ -32,11 +32,11 @@ const subscribe = (notify: () => void) => {
 const getSnapshot = () => state;
 
 export function refreshCostDescriptions(): Promise<void> {
-    const token = Cookies.get("auth_token");
+    const session = currentSession();
     setState({ loading: true });
     const request = costDescriptionService.list()
         .then(items => {
-            loadedForToken = token;
+            loadedForSession = session;
             setState({ items: sortCostDescriptions(items), loaded: true });
         })
         .catch(() => undefined)
@@ -50,8 +50,8 @@ export function refreshCostDescriptions(): Promise<void> {
 
 function ensureCostDescriptionsLoaded(): Promise<void> {
     if (pending) return pending;
-    if (state.loaded && loadedForToken === Cookies.get("auth_token")) return Promise.resolve();
-    if (loadedForToken !== Cookies.get("auth_token")) setState({ items: [], loaded: false });
+    if (state.loaded && loadedForSession === currentSession()) return Promise.resolve();
+    if (loadedForSession !== currentSession()) setState({ items: [], loaded: false });
     return refreshCostDescriptions();
 }
 

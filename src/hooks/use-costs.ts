@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { getCosts, deleteCost, updateCost } from "@/services/cost";
 import { Cost, UpdateCostInput } from "@/types/cost";
 import { MoneySummary } from "@/types/money-summary";
+import { useLatestRequest } from "@/lib/latest-request";
 import { useDataInvalidation } from "@/lib/data-invalidation";
 import { getApiErrorStatus } from "@/utils/error-handler";
 import { pendingOf } from "@/utils/cost-share-utils";
@@ -9,28 +10,32 @@ import { pendingOf } from "@/utils/cost-share-utils";
 export function useCosts(year: number, month: number) {
     const [costs, setCosts] = useState<Cost[]>([]);
     const [loading, setLoading] = useState(false);
+    const startRequest = useLatestRequest();
 
     const fetchCosts = useCallback(async () => {
+        const isCurrent = startRequest();
         setLoading(true);
         try {
             const data = await getCosts(year, month);
-            setCosts(data);
+            if (isCurrent()) setCosts(data);
         } finally {
-            setLoading(false);
+            if (isCurrent()) setLoading(false);
         }
-    }, [year, month]);
+    }, [year, month, startRequest]);
 
     useEffect(() => {
         fetchCosts();
     }, [fetchCosts]);
 
     const silentRefresh = useCallback(async () => {
+        const isCurrent = startRequest();
         try {
-            setCosts(await getCosts(year, month, { skipErrorToast: true }));
+            const data = await getCosts(year, month, { skipErrorToast: true });
+            if (isCurrent()) setCosts(data);
         } catch (error) {
-            if (getApiErrorStatus(error) === 404) setCosts([]);
+            if (isCurrent() && getApiErrorStatus(error) === 404) setCosts([]);
         }
-    }, [year, month]);
+    }, [year, month, startRequest]);
 
     useDataInvalidation("costs", silentRefresh);
 

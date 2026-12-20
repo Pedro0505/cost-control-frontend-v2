@@ -2,23 +2,19 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import Cookies from "js-cookie";
+import { startNewSession } from "@/lib/session";
 import { AuthCredentials, RegisterCredentials } from "@/types/auth";
-import { loginUser, registerUser } from "@/services/auth-service";
+import { loginUser, logoutUser, registerUser } from "@/services/auth-service";
 
 export function useAuth() {
     const router = useRouter();
     const [loading, setLoading] = useState(false);
 
-    const saveToken = (token: string) => {
-        Cookies.set("auth_token", token, { expires: 1, path: "/" });
-    };
-
     const login = async (credentials: AuthCredentials) => {
         setLoading(true);
         try {
-            const response = await loginUser(credentials);
-            saveToken(response.token);
+            await loginUser(credentials);
+            startNewSession();
             router.push("/");
         } finally {
             setLoading(false);
@@ -35,8 +31,9 @@ export function useAuth() {
         }
     };
 
-    const logout = () => {
-        Cookies.remove("auth_token");
+    const logout = async () => {
+        await logoutUser().catch(() => undefined);
+        startNewSession();
         router.push("/login");
     };
 

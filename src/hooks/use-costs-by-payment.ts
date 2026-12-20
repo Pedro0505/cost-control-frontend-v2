@@ -1,33 +1,39 @@
 import { useCallback, useEffect, useState } from "react";
 import { getCostsByPayment, updateCost } from "@/services/cost";
 import { Cost } from "@/types/cost";
+import { useLatestRequest } from "@/lib/latest-request";
 import { invalidateData, useDataInvalidation } from "@/lib/data-invalidation";
 import { getApiErrorStatus } from "@/utils/error-handler";
 
 export function useCostsByPayment(year: number, month: number) {
     const [costs, setCosts] = useState<Cost[]>([]);
     const [loading, setLoading] = useState(false);
+    const startRequest = useLatestRequest();
 
     const fetchCosts = useCallback(async () => {
+        const isCurrent = startRequest();
         setLoading(true);
         try {
-            setCosts(await getCostsByPayment(year, month));
+            const data = await getCostsByPayment(year, month);
+            if (isCurrent()) setCosts(data);
         } finally {
-            setLoading(false);
+            if (isCurrent()) setLoading(false);
         }
-    }, [year, month]);
+    }, [year, month, startRequest]);
 
     useEffect(() => {
         fetchCosts();
     }, [fetchCosts]);
 
     const silentRefresh = useCallback(async () => {
+        const isCurrent = startRequest();
         try {
-            setCosts(await getCostsByPayment(year, month, { skipErrorToast: true }));
+            const data = await getCostsByPayment(year, month, { skipErrorToast: true });
+            if (isCurrent()) setCosts(data);
         } catch (error) {
-            if (getApiErrorStatus(error) === 404) setCosts([]);
+            if (isCurrent() && getApiErrorStatus(error) === 404) setCosts([]);
         }
-    }, [year, month]);
+    }, [year, month, startRequest]);
 
     useDataInvalidation("costs", silentRefresh);
 

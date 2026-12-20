@@ -1,9 +1,12 @@
 import { api } from "@/services/http";
-import { AuthCredentials, AuthResponse, ChangePasswordInput, RegisterCredentials, UserProfile } from "@/types/auth";
+import { AuthCredentials, ChangePasswordInput, RegisterCredentials, UserProfile } from "@/types/auth";
 
-export async function loginUser(credentials: AuthCredentials): Promise<AuthResponse> {
-    const { data } = await api.post<AuthResponse>("/auth/login", credentials, { skipErrorToast: true });
-    return data;
+export async function loginUser(credentials: AuthCredentials): Promise<void> {
+    await api.post("/auth/login", credentials, { skipErrorToast: true });
+}
+
+export async function logoutUser(): Promise<void> {
+    await api.post("/auth/logout", null, { skipErrorToast: true });
 }
 
 export async function registerUser(credentials: RegisterCredentials): Promise<void> {

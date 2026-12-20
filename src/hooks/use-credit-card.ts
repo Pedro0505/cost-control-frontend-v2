@@ -3,20 +3,23 @@ import { creditCardService } from "@/services/credit-card-service";
 import { CreditCardExpenseGrouped } from "@/types/credit-card";
 import { AvailableMonthByYear } from "@/types/expense-graph";
 import { api } from "@/services/http";
+import { useLatestRequest } from "@/lib/latest-request";
 
 export function useCreditCardExpenses() {
     const [expenses, setExpenses] = useState<CreditCardExpenseGrouped[]>([]);
     const [loading, setLoading] = useState(false);
+    const startRequest = useLatestRequest();
 
     const fetchExpenses = useCallback(async (year: number, month: number) => {
+        const isCurrent = startRequest();
         setLoading(true);
         try {
             const data = await creditCardService.getExpenses(year, month);
-            setExpenses(data);
+            if (isCurrent()) setExpenses(data);
         } finally {
-            setLoading(false);
+            if (isCurrent()) setLoading(false);
         }
-    }, []);
+    }, [startRequest]);
 
     return { expenses, loading, fetchExpenses };
 }
