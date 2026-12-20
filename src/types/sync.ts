@@ -43,6 +43,7 @@ export interface SyncCost {
     paid: boolean;
     recurrent: boolean;
     shares: SyncCostShare[];
+    paymentDate?: string | null;
 }
 
 export interface SyncPjWork {
@@ -229,9 +230,18 @@ export interface SyncPairingPayload {
 
 export const MERGE_FILE_FORMAT = "cost-control-merge";
 
-export type MergeChoice = "computer" | "phone" | "both";
+export type MergeChoice = "computer" | "phone" | "both" | "fields";
 
 export type MergeChoices = Record<string, MergeChoice>;
+
+export type MergeSide = "computer" | "phone";
+
+export interface MergeField {
+    id: string;
+    label: string;
+    changes: FieldChange[];
+    choice?: MergeSide;
+}
 
 export interface MergeEntry<T> {
     id: string;
@@ -241,6 +251,7 @@ export interface MergeEntry<T> {
     changes: FieldChange[];
     choice?: MergeChoice;
     allowBoth: boolean;
+    fields?: MergeField[];
 }
 
 export interface MergeContractEntry extends MergeEntry<SyncContract> {

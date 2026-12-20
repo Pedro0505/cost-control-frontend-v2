@@ -23,3 +23,15 @@ export const allMonths = [
     { month_value: "7", month_name: "Julho" }, { month_value: "8", month_name: "Agosto" }, { month_value: "9", month_name: "Setembro" },
     { month_value: "10", month_name: "Outubro" }, { month_value: "11", month_name: "Novembro" }, { month_value: "12", month_name: "Dezembro" }
 ];
+
+export const shortMonthYearLabel = (year: number, month: number): string => {
+    const name = new Date(year, month - 1, 1).toLocaleString("pt-BR", { month: "short" }).replace(".", "");
+    return `${name.charAt(0).toUpperCase()}${name.slice(1)}/${year}`;
+};
+
+export const toIsoDate = (year: number, month: number, day: number): string => {
+    const lastDay = new Date(year, month, 0).getDate();
+    return `${year}-${String(month).padStart(2, "0")}-${String(Math.min(day, lastDay)).padStart(2, "0")}`;
+};
+
+export const nextMonthOf = (year: number, month: number) => (month === 12 ? { year: year + 1, month: 1 } : { year, month: month + 1 });

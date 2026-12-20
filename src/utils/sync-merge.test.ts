@@ -128,6 +128,59 @@ describe("planMerge", () => {
     });
 });
 
+describe("merge por campo", () => {
+    const share = (person: string, amount: string) => ({ person, amount, reimbursed: false });
+    const computer = pkg([current], [month(3, current.key, [cost("Contadora", "300.00", { paymentDate: "2026-04-15" }), cost("Água", "50.00")])]);
+    const phone = pkg([current], [month(3, current.key, [cost("Contadora", "350.00", { paymentDate: null }), cost("Água", "60.00")])]);
+    const contadora = (plan: ReturnType<typeof planMerge>) => plan.months[0].costs.find(entry => entry.computer?.description === "Contadora")!;
+    const agua = planMerge(computer, phone, {}).months[0].costs.find(entry => entry.computer?.description === "Água")!.id;
+
+    it("oferece campos só quando o gasto difere em mais de um campo", () => {
+        const plan = planMerge(computer, phone, {});
+        expect(contadora(plan).fields?.map(field => field.label)).toEqual(["Valor", "Data de pagamento"]);
+        expect(plan.months[0].costs.find(entry => entry.computer?.description === "Água")!.fields).toBeUndefined();
+    });
+
+    it("junta o valor do celular com a data do computador", () => {
+        const id = contadora(planMerge(computer, phone, {})).id;
+        const choices: MergeChoices = { [id]: "fields", [`${id}#value`]: "phone", [`${id}#paymentDate`]: "computer", [agua]: "computer" };
+        const merged = expectEqualSides(computer, phone, choices).merged.months[0].costs.find(c => c.description === "Contadora")!;
+        expect([merged.amount, merged.paymentDate]).toEqual(["350.00", "2026-04-15"]);
+    });
+
+    it("fica pendente até cada campo ter um lado", () => {
+        const id = contadora(planMerge(computer, phone, {})).id;
+        const others = { [agua]: "computer" } as MergeChoices;
+        expect(planMerge(computer, phone, { ...others, [id]: "fields", [`${id}#value`]: "phone" }).pending).toBe(1);
+        expect(planMerge(computer, phone, { ...others, [id]: "fields", [`${id}#value`]: "phone", [`${id}#paymentDate`]: "phone" }).pending).toBe(0);
+    });
+
+    it("escolher um lado inteiro depois ignora as escolhas por campo", () => {
+        const id = contadora(planMerge(computer, phone, {})).id;
+        const choices: MergeChoices = { [id]: "computer", [`${id}#value`]: "phone", [agua]: "computer" };
+        const merged = expectEqualSides(computer, phone, choices).merged.months[0].costs.find(c => c.description === "Contadora")!;
+        expect([merged.amount, merged.paymentDate]).toEqual(["300.00", "2026-04-15"]);
+    });
+
+    it("leva a divisão inteira do lado escolhido", () => {
+        const left = pkg([current], [month(3, current.key, [cost("Mercado", "200.00", { paid: true, shares: [share("Ana", "50.00")] })])]);
+        const right = pkg([current], [month(3, current.key, [cost("Mercado", "200.00", { paid: false, shares: [share("Ana", "80.00"), share("Bia", "20.00")] })])]);
+        const entry = planMerge(left, right, {}).months[0].costs[0];
+        expect(entry.fields?.map(field => [field.label, field.changes.length])).toEqual([["Pago", 1], ["Divisão", 2]]);
+        const merged = expectEqualSides(left, right, { [entry.id]: "fields", [`${entry.id}#paid`]: "computer", [`${entry.id}#shares`]: "phone" }).merged.months[0].costs[0];
+        expect([merged.paid, merged.shares.map(s => `${s.person} ${s.amount}`)]).toEqual([true, ["Ana 80.00", "Bia 20.00"]]);
+    });
+
+    it("recalcula o percentual pela renda do lado escolhido no valor", () => {
+        const percentage = (value: string, paid: boolean) => cost("Reserva", "0.00", { calculationType: "PERCENTAGE", percentage: value, paid });
+        const left = pkg([current], [month(3, current.key, [percentage("10.00", true)], "1000.00")]);
+        const right = pkg([current], [month(3, current.key, [percentage("20.00", false)], "1000.00")]);
+        const entry = planMerge(left, right, {}).months[0].costs[0];
+        const merged = expectEqualSides(left, right, { [entry.id]: "fields", [`${entry.id}#value`]: "phone", [`${entry.id}#paid`]: "computer" }).merged.months[0].costs[0];
+        expect([merged.percentage, merged.paid]).toEqual(["20.00", true]);
+    });
+});
+
 describe("contratos no merge", () => {
     const old = contract("2026-01-01", "2026-02-28");
     const next = contract("2026-03-01");

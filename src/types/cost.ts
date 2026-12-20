@@ -12,6 +12,9 @@ export interface Cost {
     costCategoryName: string | null;
     recurrent: boolean;
     paid: boolean;
+    paymentDate: string | null;
+    referenceYear: number;
+    referenceMonth: number;
     sharedAmount: number;
     ownAmount: number;
     pendingReimbursement: number;
@@ -35,10 +38,11 @@ export interface UpdateCostInput extends CostDescriptionReference, CostCategoryR
     percentage: number;
     recurrent: boolean;
     paid: boolean;
+    paymentDate: string | null;
     shares?: CostShareInput[] | null;
 }
 
-export interface MutationCostResponse extends Omit<Cost, "pendingReimbursement"> {
+export interface MutationCostResponse extends Omit<Cost, "pendingReimbursement" | "referenceYear" | "referenceMonth"> {
     pendingReimbursement?: number;
     moneySummary: MoneySummary;
 }
@@ -48,6 +52,7 @@ export interface CreateCostInput extends CostDescriptionReference, CostCategoryR
     referenceYear: number;
     recurrent: boolean;
     paid: boolean;
+    paymentDate: string | null;
     calculationType: "FIXED" | "PERCENTAGE";
     percentage: number;
     amount: number;

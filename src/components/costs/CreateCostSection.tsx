@@ -1,5 +1,5 @@
 import { ReactNode, useEffect, useState } from "react";
-import { ChevronDown, CheckCircle2, FolderTree, Loader2, Plus, Receipt, Repeat, Settings2, Tags, Users } from "lucide-react";
+import { CalendarClock, ChevronDown, CheckCircle2, FolderTree, Loader2, Plus, Receipt, Repeat, Settings2, Tags, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/shadcn/ui/dropdown-menu";
 import { useCreateCost } from "@/hooks/use-create-cost";
@@ -29,6 +29,7 @@ import { refreshCostSharePeople } from "@/hooks/use-cost-share-people";
 import { CostSharePersonManagerDialog } from "@/components/costs/CostSharePersonManagerDialog";
 import { resolveCostAmounts, toSharesPayload, validateShares } from "@/utils/cost-share-utils";
 import { formatBRL, fromCents } from "@/utils/currency-utils";
+import { nextMonthOf, shortMonthYearLabel, toIsoDate } from "@/utils/date-utils";
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -65,6 +66,7 @@ export function CreateCostSection({ year, month, onSummaryUpdate }: Props) {
         amount: "" as string | number,
         recurrent: false,
         paid: false,
+        paymentDate: "",
         calculationType: "FIXED" as "FIXED" | "PERCENTAGE",
         percentage: "" as string | number,
     });
@@ -119,6 +121,7 @@ export function CreateCostSection({ year, month, onSummaryUpdate }: Props) {
                 ...toCostCategoryPayload(form.category),
                 recurrent: form.recurrent,
                 paid: form.paid,
+                paymentDate: form.paymentDate || null,
                 calculationType: form.calculationType,
                 percentage: isPercentage ? parseDecimal(form.percentage.toString()) ?? 0 : 0,
                 amount: !isPercentage ? fromCents(amounts.totalCents ?? 0) : 0,
@@ -150,7 +153,7 @@ export function CreateCostSection({ year, month, onSummaryUpdate }: Props) {
     const monthLabel = capitalize(months[form.referenceMonth - 1]?.label ?? "");
     const otherPeriod = form.referenceMonth !== month || form.referenceYear !== year;
     const hasDraft = !!form.description.name.trim() || !!form.amount || !!form.percentage || !!form.category.name.trim()
-        || form.recurrent || form.paid || shares.rows.length > 0;
+        || form.recurrent || form.paid || !!form.paymentDate || shares.rows.length > 0;
 
     const summary = (() => {
         if (isPercentage) {
@@ -170,6 +173,7 @@ export function CreateCostSection({ year, month, onSummaryUpdate }: Props) {
             percentage: "",
             recurrent: false,
             paid: false,
+            paymentDate: "",
         }));
         setApiErrors({});
         shares.reset();
@@ -284,7 +288,7 @@ export function CreateCostSection({ year, month, onSummaryUpdate }: Props) {
                                 </div>
                             </div>
 
-                            <div className="space-y-1.5 lg:col-span-5">
+                            <div className="space-y-1.5 lg:col-span-4">
                                 <div className={cn(labelRow, "justify-between gap-3")}>
                                     <Label htmlFor="cost-value">
                                         {isPercentage ? "Percentual da renda" : ownMode ? "Sua parte" : "Valor"}
@@ -331,9 +335,17 @@ export function CreateCostSection({ year, month, onSummaryUpdate }: Props) {
                                     </p>}
                             </div>
 
+                            <PaymentDateField
+                                className="lg:col-span-3"
+                                value={form.paymentDate}
+                                referenceYear={form.referenceYear}
+                                referenceMonth={form.referenceMonth}
+                                onChange={(paymentDate) => setForm(prev => ({ ...prev, paymentDate }))}
+                            />
+
                             <OptionField
                                 id="recurrent"
-                                className="lg:col-span-4"
+                                className="lg:col-span-3"
                                 icon={<Repeat className="h-4 w-4" />}
                                 title="Recorrente"
                                 text="Repetir nos próximos meses"
@@ -344,7 +356,7 @@ export function CreateCostSection({ year, month, onSummaryUpdate }: Props) {
 
                             <OptionField
                                 id="paid"
-                                className="lg:col-span-3"
+                                className="lg:col-span-2"
                                 icon={<CheckCircle2 className="h-4 w-4" />}
                                 title="Pagamento"
                                 text="Já está pago"
@@ -390,6 +402,43 @@ export function CreateCostSection({ year, month, onSummaryUpdate }: Props) {
             <CostDescriptionManagerDialog open={manager === "descriptions"} onOpenChange={(open) => !open && setManager(null)} />
             <CostSharePersonManagerDialog open={manager === "people"} onOpenChange={(open) => !open && setManager(null)} />
         </section>
+    );
+}
+
+function PaymentDateField({ className, value, referenceYear, referenceMonth, onChange }: {
+    className?: string;
+    value: string;
+    referenceYear: number;
+    referenceMonth: number;
+    onChange: (value: string) => void;
+}) {
+    const next = nextMonthOf(referenceYear, referenceMonth);
+    const hint = value
+        ? `Aparece em ${shortMonthYearLabel(Number(value.slice(0, 4)), Number(value.slice(5, 7)))} na visão por pagamento.`
+        : "Vazio: pago no próprio mês do gasto.";
+    return (
+        <div className={cn("space-y-1.5", className)}>
+            <div className={cn(labelRow, "justify-between gap-2")}>
+                <Label htmlFor="payment-date" className="flex items-center gap-1.5">
+                    <CalendarClock className={cn("h-4 w-4 text-muted-foreground", value && "text-primary")} />
+                    Data de pagamento
+                </Label>
+                <button
+                    type="button"
+                    onClick={() => onChange(value ? "" : toIsoDate(next.year, next.month, new Date().getDate()))}
+                    className="text-xs font-medium text-primary hover:underline"
+                >
+                    {value ? "Limpar" : "Mês seguinte"}
+                </button>
+            </div>
+            <Input
+                id="payment-date"
+                type="date"
+                value={value}
+                onChange={(event) => onChange(event.target.value)}
+            />
+            <p className="text-xs text-muted-foreground">{hint}</p>
+        </div>
     );
 }
 

@@ -22,6 +22,11 @@ export async function getCosts(year: number, month: number, options: { skipError
     return data;
 }
 
+export async function getCostsByPayment(year: number, month: number, options: { skipErrorToast?: boolean } = {}): Promise<Cost[]> {
+    const { data } = await api.get<Cost[]>("/cost/by-payment", { params: { year, month }, skipErrorToast: options.skipErrorToast });
+    return data;
+}
+
 export async function deleteCost(id: number): Promise<MutationCostResponse> {
     const { data } = await api.delete<MutationCostResponse>(`/cost?id=${id}`);
     return data;

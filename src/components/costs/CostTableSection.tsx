@@ -29,6 +29,7 @@ import { useCostSharesForm } from "@/hooks/use-cost-shares-form";
 import { refreshCostSharePeople } from "@/hooks/use-cost-share-people";
 import { resolveCostAmounts, toSharesPayload, validateShares } from "@/utils/cost-share-utils";
 import { formatBRL, fromCents } from "@/utils/currency-utils";
+import { formatDateString, shortMonthYearLabel } from "@/utils/date-utils";
 
 type Props = {
     year: number;
@@ -36,12 +37,13 @@ type Props = {
     onSummaryUpdate: (summary: MoneySummary) => void;
 };
 
-type EditForm = Omit<UpdateCostInput, "description" | "costDescriptionId" | "amount" | "percentage"> & {
+type EditForm = Omit<UpdateCostInput, "description" | "costDescriptionId" | "amount" | "percentage" | "paymentDate"> & {
     amount: string;
     percentage: string;
+    paymentDate: string;
 };
 
-type SortKey = "description" | "category" | "calculationType" | "amount" | "percentage" | "recurrent";
+type SortKey = "description" | "category" | "calculationType" | "amount" | "percentage" | "paymentDate" | "recurrent";
 type SortState = { key: SortKey; direction: "asc" | "desc" } | null;
 
 const sortValue = (cost: Cost, key: SortKey): string | number => {
@@ -51,6 +53,7 @@ const sortValue = (cost: Cost, key: SortKey): string | number => {
         case "calculationType": return calculationTypeLabels[cost.calculationType];
         case "amount": return cost.amount ?? 0;
         case "percentage": return cost.percentage ?? 0;
+        case "paymentDate": return cost.paymentDate ?? "";
         case "recurrent": return cost.recurrent ? "Sim" : "Não";
     }
 };
@@ -100,6 +103,23 @@ function StatusToggle({ field, checked, pending, onToggle }: { field: ToggleFiel
             <Icon className={`h-3.5 w-3.5 ${pending ? "animate-spin" : ""} ${!checked && field === "recurrent" ? "opacity-50" : ""}`} />
             {checked ? "Sim" : "Não"}
         </button>
+    );
+}
+
+function PaymentDateBadge({ cost }: { cost: Cost }) {
+    if (!cost.paymentDate) return <span className="text-xs text-muted-foreground">No mês</span>;
+    const paymentYear = Number(cost.paymentDate.slice(0, 4));
+    const paymentMonth = Number(cost.paymentDate.slice(5, 7));
+    const otherMonth = paymentYear !== cost.referenceYear || paymentMonth !== cost.referenceMonth;
+    return (
+        <span className="inline-flex flex-col">
+            <span className="tabular-nums">{formatDateString(cost.paymentDate)}</span>
+            {otherMonth && (
+                <span className="text-xs text-amber-600 dark:text-amber-400">
+                    paga em {shortMonthYearLabel(paymentYear, paymentMonth)}
+                </span>
+            )}
+        </span>
     );
 }
 
@@ -155,6 +175,7 @@ export function CostTableSection({ year, month, onSummaryUpdate }: Props) {
             percentage: String(cost.percentage ?? ""),
             recurrent: cost.recurrent,
             paid: cost.paid,
+            paymentDate: cost.paymentDate ?? "",
         });
         shares.reset(cost.shares);
     };
@@ -185,6 +206,7 @@ export function CostTableSection({ year, month, onSummaryUpdate }: Props) {
             ...toCostCategoryPayload(editCategory),
             amount: editOwnMode ? fromCents(editAmounts.totalCents ?? 0) : toNumber(editForm.amount || "0"),
             percentage: editForm.calculationType === "FIXED" ? 0 : toNumber(editForm.percentage || "0"),
+            paymentDate: editForm.paymentDate || null,
             shares: toSharesPayload(shares.rows)
         };
 
@@ -244,6 +266,7 @@ export function CostTableSection({ year, month, onSummaryUpdate }: Props) {
                                 {sortableHead("calculationType", "Tipo")}
                                 {sortableHead("amount", "Valor (R$)")}
                                 {sortableHead("percentage", "Porcentagem")}
+                                {sortableHead("paymentDate", "Pagamento")}
                                 {sortableHead("recurrent", "Recorrente", "center")}
                                 <TableHead className="text-center">Pago</TableHead>
                                 <TableHead className="text-right">Ações</TableHead>
@@ -308,6 +331,14 @@ export function CostTableSection({ year, month, onSummaryUpdate }: Props) {
                                                 <FieldError message={editPercentageError} />
                                             </TableCell>
                                             <TableCell>
+                                                <Input
+                                                    type="date"
+                                                    aria-label="Data de pagamento"
+                                                    value={editForm.paymentDate}
+                                                    onChange={e => setEditForm({ ...editForm, paymentDate: e.target.value })}
+                                                />
+                                            </TableCell>
+                                            <TableCell>
                                                 <div className="flex justify-center">
                                                     <Checkbox checked={editForm.recurrent} onCheckedChange={v => setEditForm({ ...editForm, recurrent: !!v })} />
                                                 </div>
@@ -360,6 +391,9 @@ export function CostTableSection({ year, month, onSummaryUpdate }: Props) {
                                                 {/* CORREÇÃO: Fallback visual para evitar que a célula suma se o valor for nulo */}
                                                 {cost.calculationType === "PERCENTAGE" ? `${cost.percentage ?? 0}%` : "—"}
                                             </TableCell>
+                                            <TableCell className={paidStyle}>
+                                                <PaymentDateBadge cost={cost} />
+                                            </TableCell>
                                             <TableCell className="text-center">
                                                 <StatusToggle
                                                     field="recurrent"
@@ -392,7 +426,7 @@ export function CostTableSection({ year, month, onSummaryUpdate }: Props) {
                                 </TableRow>
                                 {editingId === cost.id && editForm && (
                                     <TableRow className="hover:bg-transparent">
-                                        <TableCell colSpan={8} className="pt-0">
+                                        <TableCell colSpan={9} className="pt-0">
                                             <CostSharesSection
                                                 form={shares}
                                                 amounts={editAmounts}

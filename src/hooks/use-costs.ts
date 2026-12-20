@@ -43,7 +43,12 @@ export function useCosts(year: number, month: number) {
     const edit = async (id: number, data: UpdateCostInput, onUpdate: (s: MoneySummary) => void) => {
         const response = await updateCost(id, data);
         const { moneySummary, ...updated } = response;
-        const cost: Cost = { ...updated, pendingReimbursement: updated.pendingReimbursement ?? pendingOf(updated.shares) };
+        const cost: Cost = {
+            ...updated,
+            referenceYear: year,
+            referenceMonth: month,
+            pendingReimbursement: updated.pendingReimbursement ?? pendingOf(updated.shares)
+        };
         setCosts((prev) => prev.map((c) => (c.id === id ? cost : c)));
         onUpdate(moneySummary);
     };
@@ -59,6 +64,7 @@ export function useCosts(year: number, month: number) {
                 percentage: cost.calculationType === "FIXED" ? 0 : cost.percentage ?? 0,
                 recurrent: field === "recurrent" ? next : cost.recurrent,
                 paid: field === "paid" ? next : cost.paid,
+                paymentDate: cost.paymentDate,
                 shares: null,
             }, onUpdate);
         } catch (error) {

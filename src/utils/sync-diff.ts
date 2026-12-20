@@ -120,7 +120,8 @@ export function parseSyncPackage(raw: string): SyncPackage {
                     person: text(s.person),
                     amount: asString(s.amount),
                     reimbursed: Boolean(s.reimbursed)
-                }))
+                })),
+                paymentDate: asNullableString(c.paymentDate)
             })),
             pjWorks: ((m.pjWorks ?? []) as Record<string, unknown>[]).map(w => ({
                 contractKey: text(w.contractKey),
@@ -206,6 +207,8 @@ function compareShares(a: SyncCostShare[], b: SyncCostShare[]): FieldChange[] {
     return changes;
 }
 
+const paymentDateText = (date: string | null | undefined) => (date ? formatDateString(date) : "no mês do gasto");
+
 function compareCost(a: SyncCost, b: SyncCost): FieldChange[] {
     const changes: FieldChange[] = [];
     if (b.category !== undefined && normalizeName(a.category ?? "") !== normalizeName(b.category ?? "")) {
@@ -217,6 +220,9 @@ function compareCost(a: SyncCost, b: SyncCost): FieldChange[] {
     }
     if (a.paid !== b.paid) changes.push({ label: "Pago", from: yesNo(a.paid), to: yesNo(b.paid) });
     if (a.recurrent !== b.recurrent) changes.push({ label: "Recorrente", from: yesNo(a.recurrent), to: yesNo(b.recurrent) });
+    if ((a.paymentDate ?? null) !== (b.paymentDate ?? null)) {
+        changes.push({ label: "Data de pagamento", from: paymentDateText(a.paymentDate), to: paymentDateText(b.paymentDate) });
+    }
     return [...changes, ...compareShares(a.shares, b.shares)];
 }
 

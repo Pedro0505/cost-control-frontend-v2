@@ -7,8 +7,10 @@ import {
     MergeChoices,
     MergeContractEntry,
     MergeEntry,
+    MergeField,
     MergeMonth,
     MergePlan,
+    MergeSide,
     MergeSideSummary,
     SYNC_FORMAT,
     SYNC_VERSION,
@@ -35,7 +37,7 @@ import {
     toNumber
 } from "@/utils/sync-diff";
 
-type Side = "computer" | "phone";
+type Side = MergeSide;
 
 const FAR_FUTURE = "9999-12-31";
 
@@ -143,13 +145,76 @@ interface Picked<T> {
     side: Side;
 }
 
+interface FieldGroup {
+    key: string;
+    label: string;
+    changes: FieldChange[];
+}
+
+interface Mixer<T> {
+    fields: (diff: ItemDiff<T>) => FieldGroup[] | undefined;
+    combine: (computer: T, phone: T, pick: (key: string) => Side) => Picked<T>;
+}
+
+const costFieldLabels = {
+    value: "Valor",
+    paid: "Pago",
+    recurrent: "Recorrente",
+    paymentDate: "Data de pagamento",
+    shares: "Divisão"
+} as const;
+
+type CostField = keyof typeof costFieldLabels;
+
+const costFieldOf = (label: string): CostField | undefined => {
+    if (label === "Valor" || label === "Percentual") return "value";
+    if (label === "Pago") return "paid";
+    if (label === "Recorrente") return "recurrent";
+    if (label === "Data de pagamento") return "paymentDate";
+    if (label.startsWith("Divisão com ")) return "shares";
+    return undefined;
+};
+
+const costMixer: Mixer<SyncCost> = {
+    fields: ({ kind, changes }) => {
+        if (kind !== "changed") return undefined;
+        const keys = changes.map(change => costFieldOf(change.label));
+        if (keys.some(key => key === undefined)) return undefined;
+        const groups = (Object.keys(costFieldLabels) as CostField[])
+            .map(key => ({ key, label: costFieldLabels[key], changes: changes.filter((_, index) => keys[index] === key) }))
+            .filter(group => group.changes.length > 0);
+        return groups.length > 1 ? groups : undefined;
+    },
+    combine: (computer, phone, pick) => {
+        const from = (key: CostField) => (pick(key) === "phone" ? phone : computer);
+        return {
+            item: {
+                ...computer,
+                amount: from("value").amount,
+                percentage: from("value").percentage,
+                paid: from("paid").paid,
+                recurrent: from("recurrent").recurrent,
+                paymentDate: from("paymentDate").paymentDate,
+                shares: from("shares").shares
+            },
+            side: pick("value")
+        };
+    }
+};
+
+const sideOf = (choice: MergeChoice | undefined): Side | undefined => (choice === "computer" || choice === "phone" ? choice : undefined);
+
+export const isPending = (entry: MergeEntry<unknown>) =>
+    !entry.choice || (entry.choice === "fields" && (entry.fields ?? []).some(field => !field.choice));
+
 function planItems<T>(
     diffs: ItemDiff<T>[],
     prefix: string,
     keyOf: (item: T) => string,
     allowBoth: boolean,
     choices: MergeChoices,
-    isDerived: (diff: ItemDiff<T>) => boolean = () => false
+    isDerived: (diff: ItemDiff<T>) => boolean = () => false,
+    mixer?: Mixer<T>
 ) {
     const entries: MergeEntry<T>[] = [];
     const picked: Picked<T>[] = [];
@@ -165,7 +230,15 @@ function planItems<T>(
         seen.set(group, position + 1);
 
         const id = `${group}|${position}`;
-        const choice = choices[id] ?? defaultChoice(diff.kind);
+        const groups = mixer?.fields(diff);
+        const fields: MergeField[] | undefined = groups?.map(field => ({
+            id: `${id}#${field.key}`,
+            label: field.label,
+            changes: field.changes,
+            choice: sideOf(choices[`${id}#${field.key}`])
+        }));
+        const stored = choices[id] === "fields" && !fields ? undefined : choices[id];
+        const choice = stored ?? defaultChoice(diff.kind);
         entries.push({
             id,
             kind: diff.kind,
@@ -173,9 +246,15 @@ function planItems<T>(
             phone: diff.incoming,
             changes: diff.changes,
             choice,
-            allowBoth: allowBoth && diff.kind === "changed"
+            allowBoth: allowBoth && diff.kind === "changed",
+            ...(fields ? { fields } : {})
         });
 
+        if (choice === "fields" && mixer && fields) {
+            const pick = (key: string) => fields.find(field => field.id === `${id}#${key}`)?.choice ?? "computer";
+            picked.push(mixer.combine(diff.local!, diff.incoming!, pick));
+            return;
+        }
         if (choice !== "phone" && diff.local) picked.push({ item: diff.local, side: "computer" });
         if ((choice === "phone" || choice === "both") && diff.incoming) picked.push({ item: diff.incoming, side: "phone" });
     });
@@ -309,7 +388,7 @@ export function planMerge(computerPackage: SyncPackage, phonePackage: SyncPackag
             && local!.calculationType === "PERCENTAGE"
             && sideTotals.computer !== sideTotals.phone
             && changes.every(change => change.label === "Valor");
-        const costs = planItems(diff.costs, `cost|${prefix}`, costKey, true, choices, followsIncome);
+        const costs = planItems(diff.costs, `cost|${prefix}`, costKey, true, choices, followsIncome, costMixer);
         const pjWorks = planItems(diff.pjWorks, `work|${prefix}`, work => work.contractKey, false, choices);
 
         const toMergedCost = ({ item, side }: Picked<SyncCost>): SyncCost => ({
@@ -368,6 +447,6 @@ export function planMerge(computerPackage: SyncPackage, phonePackage: SyncPackag
         phone: phoneSide.input,
         summary: { computer: computerSide.summary, phone: phoneSide.summary }
     };
-    plan.pending = mergeEntries(plan).filter(entry => !entry.choice).length;
+    plan.pending = mergeEntries(plan).filter(isPending).length;
     return plan;
 }
