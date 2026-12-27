@@ -1,86 +1,39 @@
 "use client";
 
-import { useEffect, useSyncExternalStore } from "react";
-import { currentSession } from "@/lib/session";
+import { createCatalog } from "@/lib/catalog-query";
+import { queryKeys } from "@/lib/query-keys";
 import { costDescriptionService } from "@/services/cost-description";
 import { CostDescription } from "@/types/cost-description";
-import { cleanCostDescriptionName, sortCostDescriptions, upsertCostDescription } from "@/utils/cost-description-utils";
+import { cleanCostDescriptionName, sortCostDescriptions } from "@/utils/cost-description-utils";
 
-interface CostDescriptionState {
-    items: CostDescription[];
-    loading: boolean;
-    loaded: boolean;
-}
+const catalog = createCatalog<CostDescription>({
+    queryKey: queryKeys.costDescriptions,
+    list: () => costDescriptionService.list(),
+    sort: sortCostDescriptions
+});
 
-let state: CostDescriptionState = { items: [], loading: false, loaded: false };
-let loadedForSession: number | undefined;
-let pending: Promise<void> | null = null;
-const subscribers = new Set<() => void>();
-
-const setState = (patch: Partial<CostDescriptionState>) => {
-    state = { ...state, ...patch };
-    subscribers.forEach(notify => notify());
-};
-
-const subscribe = (notify: () => void) => {
-    subscribers.add(notify);
-    return () => {
-        subscribers.delete(notify);
-    };
-};
-
-const getSnapshot = () => state;
-
-export function refreshCostDescriptions(): Promise<void> {
-    const session = currentSession();
-    setState({ loading: true });
-    const request = costDescriptionService.list()
-        .then(items => {
-            loadedForSession = session;
-            setState({ items: sortCostDescriptions(items), loaded: true });
-        })
-        .catch(() => undefined)
-        .finally(() => {
-            if (pending === request) pending = null;
-            setState({ loading: false });
-        });
-    pending = request;
-    return request;
-}
-
-function ensureCostDescriptionsLoaded(): Promise<void> {
-    if (pending) return pending;
-    if (state.loaded && loadedForSession === currentSession()) return Promise.resolve();
-    if (loadedForSession !== currentSession()) setState({ items: [], loaded: false });
-    return refreshCostDescriptions();
-}
+export const refreshCostDescriptions = catalog.refresh;
 
 export async function createCostDescription(name: string): Promise<CostDescription> {
     const created = await costDescriptionService.create({ name: cleanCostDescriptionName(name) });
-    setState({ items: upsertCostDescription(state.items, created) });
+    catalog.upsert(created);
     return created;
 }
 
 export async function renameCostDescription(id: number, name: string): Promise<CostDescription> {
     const updated = await costDescriptionService.rename(id, { name: cleanCostDescriptionName(name) });
-    setState({ items: upsertCostDescription(state.items, updated) });
+    catalog.upsert(updated);
     return updated;
 }
 
 export async function removeCostDescription(id: number): Promise<void> {
     await costDescriptionService.remove(id);
-    setState({ items: state.items.filter(item => item.id !== id) });
+    catalog.removeItem(id);
 }
 
 export function useCostDescriptions() {
-    const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
-
-    useEffect(() => {
-        ensureCostDescriptionsLoaded();
-    }, []);
-
     return {
-        ...snapshot,
+        ...catalog.useCatalog(),
         refresh: refreshCostDescriptions,
         create: createCostDescription,
         rename: renameCostDescription,

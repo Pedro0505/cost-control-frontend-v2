@@ -4,10 +4,21 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="5d492355-a6fd-4053-909c-39fd8ced7b26" name="Changes" comment="feat: Adiciona data de vencimento para os custos">
-      <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
+    <list default="true" id="5d492355-a6fd-4053-909c-39fd8ced7b26" name="Changes" comment="feat: Melhorias de segurança e confiabilidade">
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/package-lock.json" beforeDir="false" afterPath="$PROJECT_DIR$/package-lock.json" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/package.json" beforeDir="false" afterPath="$PROJECT_DIR$/package.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/app/layout.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/app/layout.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/app/receivables/page.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/app/receivables/page.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/components/costs/CostSharesIndicator.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/components/costs/CostSharesIndicator.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/components/costs/CostSharesSection.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/components/costs/CostSharesSection.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/components/costs/CostTableSection.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/components/costs/CostTableSection.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/components/costs/CreateCostSection.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/components/costs/CreateCostSection.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/components/costs/PaymentViewSection.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/components/costs/PaymentViewSection.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/components/layout/nav-items.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/components/layout/nav-items.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/components/receivables/ReceivablePersonCard.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/components/receivables/ReceivablePersonCard.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/components/receivables/ReceivablesView.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/components/receivables/ReceivablesView.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/components/sync/MonthDiffCard.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/components/sync/MonthDiffCard.tsx" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/hooks/use-auth.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/hooks/use-auth.ts" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/hooks/use-contracts.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/hooks/use-contracts.ts" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/hooks/use-cost-categories.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/hooks/use-cost-categories.ts" afterDir="false" />
@@ -15,12 +26,20 @@
       <change beforePath="$PROJECT_DIR$/src/hooks/use-cost-share-people.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/hooks/use-cost-share-people.ts" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/hooks/use-costs-by-payment.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/hooks/use-costs-by-payment.ts" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/hooks/use-costs.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/hooks/use-costs.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/hooks/use-credit-card.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/hooks/use-credit-card.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/hooks/use-financial-balance.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/hooks/use-financial-balance.ts" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/hooks/use-incomes.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/hooks/use-incomes.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/hooks/use-invoice-graph.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/hooks/use-invoice-graph.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/services/auth-service.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/services/auth-service.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/services/http.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/services/http.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/types/auth.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/types/auth.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/hooks/use-receivables.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/hooks/use-receivables.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/lib/data-invalidation.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/lib/data-invalidation.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/lib/session.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/services/cost-share.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/services/cost-share.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/services/cost.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/services/cost.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/types/cost-share.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/types/cost-share.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/types/cost.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/types/cost.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/types/sync.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/types/sync.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/utils/cost-share-utils.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/utils/cost-share-utils.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/utils/form-utils.test.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/utils/form-utils.test.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/utils/sync-diff.test.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/utils/sync-diff.test.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/utils/sync-diff.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/utils/sync-diff.ts" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -234,7 +253,10 @@
       <workItem from="1797638546499" duration="861000" />
       <workItem from="1797644065048" duration="744000" />
       <workItem from="1797766100642" duration="1460000" />
-      <workItem from="1797775630271" duration="601000" />
+      <workItem from="1797775630271" duration="5181000" />
+      <workItem from="1797976463214" duration="280000" />
+      <workItem from="1798066476916" duration="1073000" />
+      <workItem from="1798403763723" duration="711000" />
     </task>
     <task id="LOCAL-00001" summary="feat: remove wrong file from git">
       <option name="closed" value="true" />
@@ -364,7 +386,15 @@
       <option name="project" value="LOCAL" />
       <updated>1797775745948</updated>
     </task>
-    <option name="localTasksCounter" value="17" />
+    <task id="LOCAL-00017" summary="feat: Melhorias de segurança e confiabilidade">
+      <option name="closed" value="true" />
+      <created>1797776331062</created>
+      <option name="number" value="00017" />
+      <option name="presentableId" value="LOCAL-00017" />
+      <option name="project" value="LOCAL" />
+      <updated>1797776331062</updated>
+    </task>
+    <option name="localTasksCounter" value="18" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
@@ -387,7 +417,8 @@
     <MESSAGE value="feat: Adicionando sync de merge" />
     <MESSAGE value="feat: Ajustes nas telas de backup" />
     <MESSAGE value="feat: Adiciona data de vencimento para os custos" />
-    <option name="LAST_COMMIT_MESSAGE" value="feat: Adiciona data de vencimento para os custos" />
+    <MESSAGE value="feat: Melhorias de segurança e confiabilidade" />
+    <option name="LAST_COMMIT_MESSAGE" value="feat: Melhorias de segurança e confiabilidade" />
   </component>
   <component name="XDebuggerManager">
     <breakpoint-manager>

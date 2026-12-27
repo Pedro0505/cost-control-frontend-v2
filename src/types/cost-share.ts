@@ -1,17 +1,32 @@
+export interface CostShareRefundInput {
+    amount: number;
+    refundDate: string | null;
+    anticipated: boolean;
+}
+
+export interface CostShareRefund extends CostShareRefundInput {
+    id: number;
+    shareId: number;
+}
+
 export interface CostShare {
     id: number;
     costId: number;
     personId: number;
     personName: string;
     amount: number;
+    refundedAmount: number;
+    pendingAmount: number;
+    anticipatedAmount: number;
     reimbursed: boolean;
+    refunds: CostShareRefund[];
 }
 
 export interface CostShareInput {
     personId?: number;
     personName?: string;
     amount: number;
-    reimbursed?: boolean;
+    refunds?: CostShareRefundInput[];
 }
 
 export interface CostSharePerson {
@@ -35,7 +50,10 @@ export interface ReceivableItem {
     costDescription: string;
     costAmount: number;
     amount: number;
+    refundedAmount: number;
+    pendingAmount: number;
     reimbursed: boolean;
+    refunds: CostShareRefund[];
 }
 
 export interface ReceivablePerson {

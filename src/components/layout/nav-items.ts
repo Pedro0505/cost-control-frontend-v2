@@ -1,4 +1,4 @@
-import { ArrowLeftRight, CircleDollarSign, CreditCard, FolderTree, LayoutDashboard, LucideIcon, PieChart, Tags, UserCircle } from "lucide-react";
+import { ArrowLeftRight, Calculator, CalendarRange, CircleDollarSign, CreditCard, FolderTree, LayoutDashboard, LucideIcon, PieChart, PiggyBank, Tags, UserCircle } from "lucide-react";
 import { CATEGORIZATION_RULES_ROUTE } from "@/components/description-mappings/routes";
 
 export interface NavItem {
@@ -20,7 +20,15 @@ export const NAV_SECTIONS: NavSection[] = [
             { href: "/", label: "Dashboard", shortLabel: "Início", icon: LayoutDashboard, rail: true },
             { href: "/receivables", label: "A Receber", shortLabel: "Receber", icon: CircleDollarSign, rail: true },
             { href: "/cost-analytics", label: "Análise de Custos", shortLabel: "Análise", icon: PieChart, rail: true },
-            { href: "/cost-categories", label: "Gastos por Categoria", shortLabel: "Categorias", icon: FolderTree, rail: true }
+            { href: "/cost-categories", label: "Gastos por Categoria", shortLabel: "Categorias", icon: FolderTree, rail: true },
+            { href: "/annual-report", label: "Relatório do Ano", shortLabel: "Ano", icon: CalendarRange, rail: true },
+            { href: "/goals", label: "Metas", shortLabel: "Metas", icon: PiggyBank, rail: true }
+        ]
+    },
+    {
+        title: "Ferramentas",
+        items: [
+            { href: "/simulator", label: "Simulador CLT × PJ", shortLabel: "CLT×PJ", icon: Calculator, rail: true }
         ]
     },
     {

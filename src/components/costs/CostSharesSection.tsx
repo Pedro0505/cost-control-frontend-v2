@@ -5,8 +5,8 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/shadcn/ui/button";
 import { Input } from "@/shadcn/ui/input";
 import { Label } from "@/shadcn/ui/label";
-import { Checkbox } from "@/shadcn/ui/checkbox";
 import { FieldError } from "@/components/forms/FieldError";
+import { ShareRefundsEditor } from "@/components/costs/ShareRefundsEditor";
 import { CostSharePersonCombobox } from "@/components/forms/CostSharePersonCombobox";
 import { CostSharesForm } from "@/hooks/use-cost-shares-form";
 import { AmountMode, convertAmountInput, CostAmounts, ShareValidation } from "@/utils/cost-share-utils";
@@ -120,7 +120,7 @@ export function CostSharesSection({
                                     />
                                     <FieldError message={errors.person} />
                                 </div>
-                                <div className="col-span-5 space-y-1 sm:col-span-3">
+                                <div className="col-span-10 space-y-1 sm:col-span-5">
                                     {index === 0 && <Label className="text-xs">Valor (R$)</Label>}
                                     <Input
                                         type="text"
@@ -134,15 +134,6 @@ export function CostSharesSection({
                                     />
                                     <FieldError message={errors.amount} />
                                 </div>
-                                <div className={cn("col-span-5 flex items-center gap-2 sm:col-span-2", index === 0 ? "sm:pt-7 pt-2" : "pt-2")}>
-                                    <Checkbox
-                                        id={`${row.key}-reimbursed`}
-                                        checked={row.reimbursed}
-                                        disabled={disabled}
-                                        onCheckedChange={(value) => update(row.key, { reimbursed: !!value })}
-                                    />
-                                    <Label htmlFor={`${row.key}-reimbursed`} className="cursor-pointer text-sm font-normal">Já devolveu</Label>
-                                </div>
                                 <div className={cn("col-span-2 flex justify-end sm:col-span-1", index === 0 && "sm:pt-5")}>
                                     <Button
                                         type="button"
@@ -155,6 +146,12 @@ export function CostSharesSection({
                                         <Trash2 className="h-4 w-4 text-red-500 dark:text-red-400" />
                                     </Button>
                                 </div>
+                                <ShareRefundsEditor
+                                    row={row}
+                                    error={errors.refunds}
+                                    disabled={disabled}
+                                    onChange={(refunds) => update(row.key, { refunds })}
+                                />
                             </div>
                         );
                     })}
@@ -181,7 +178,7 @@ export function CostSharesSection({
                     </dl>
 
                     {validation.incomplete && (
-                        <p className="text-xs text-muted-foreground">Preencha a pessoa e o valor em todas as linhas.</p>
+                        <p className="text-xs text-muted-foreground">Preencha a pessoa e o valor em todas as linhas, incluindo as devoluções.</p>
                     )}
                     <FieldError message={validation.total} />
                     <FieldError message={apiError} />

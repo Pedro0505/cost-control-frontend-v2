@@ -7,7 +7,7 @@ import { ItemDiff, MonthDiff, MonthStatus, SyncCost, SyncIncome, SyncPjWork } fr
 import { ChangeItem } from "@/components/sync/ChangeItem";
 import { formatBRL } from "@/utils/currency-utils";
 import { formatDateString } from "@/utils/date-utils";
-import { contractKeyLabel, money, monthLabel, toNumber } from "@/utils/sync-diff";
+import { contractKeyLabel, money, monthLabel, shareText, toNumber } from "@/utils/sync-diff";
 
 const statusLabels: Record<MonthStatus, string> = {
     new: "Mês novo",
@@ -71,7 +71,7 @@ export function costDetails(cost: SyncCost): string[] {
     const details = [cost.calculationType === "PERCENTAGE" ? `${toNumber(cost.percentage)}% da renda` : "Fixo"];
     if (cost.recurrent) details.push("Recorrente");
     details.push(cost.paid ? "Pago" : "Não pago");
-    cost.shares.forEach(share => details.push(`${share.person}: ${money(share.amount)}${share.reimbursed ? " (devolvido)" : ""}`));
+    cost.shares.forEach(share => details.push(`${share.person}: ${shareText(share)}`));
     return details;
 }
 

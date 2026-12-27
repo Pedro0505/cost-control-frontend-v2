@@ -1,20 +1,29 @@
+import { Cost } from "@/types/cost";
 import { CostShare, CostShareInput, CostSharePersonSelection } from "@/types/cost-share";
-import { parseDecimal } from "@/utils/form-utils";
+import { parseDecimal, todayIsoDate } from "@/utils/form-utils";
 import { formatBRL, fromCents, toCents } from "@/utils/currency-utils";
 import { cleanCostDescriptionName, normalizeCostDescriptionName } from "@/utils/cost-description-utils";
 
 export type AmountMode = "TOTAL" | "OWN";
 
+export interface RefundRow {
+    key: string;
+    amount: string;
+    date: string;
+    anticipated: boolean;
+}
+
 export interface ShareRow {
     key: string;
     person: CostSharePersonSelection;
     amount: string;
-    reimbursed: boolean;
+    refunds: RefundRow[];
 }
 
 export interface ShareRowErrors {
     person?: string;
     amount?: string;
+    refunds?: string;
 }
 
 export interface ShareValidation {
@@ -35,14 +44,24 @@ const nextKey = () => `share-${++sequence}`;
 
 export const EMPTY_PERSON: CostSharePersonSelection = { id: null, name: "" };
 
-export const newShareRow = (): ShareRow => ({ key: nextKey(), person: EMPTY_PERSON, amount: "", reimbursed: false });
+export const newShareRow = (): ShareRow => ({ key: nextKey(), person: EMPTY_PERSON, amount: "", refunds: [] });
+
+export const newRefundRow = (row: ShareRow): RefundRow => {
+    const pending = pendingCents(row);
+    return { key: nextKey(), amount: pending > 0 ? fromCents(pending).toFixed(2) : "", date: todayIsoDate(), anticipated: false };
+};
 
 export const rowsFromShares = (shares: CostShare[] = []): ShareRow[] =>
     shares.map(share => ({
         key: nextKey(),
         person: { id: share.personId, name: share.personName },
         amount: String(share.amount),
-        reimbursed: share.reimbursed
+        refunds: share.refunds.map(refund => ({
+            key: nextKey(),
+            amount: String(refund.amount),
+            date: refund.refundDate ?? "",
+            anticipated: refund.anticipated
+        }))
     }));
 
 export const parseAmountCents = (value: string): number | null => {
@@ -56,11 +75,13 @@ const validCents = (value: string): number | null => {
     return cents === null || Number.isNaN(cents) ? null : cents;
 };
 
-export const sumShareCents = (rows: ShareRow[]): number =>
+export const sumShareCents = (rows: { amount: string }[]): number =>
     rows.reduce((sum, row) => {
         const cents = validCents(row.amount);
         return cents !== null && cents > 0 ? sum + cents : sum;
     }, 0);
+
+export const pendingCents = (row: ShareRow): number => (validCents(row.amount) ?? 0) - sumShareCents(row.refunds);
 
 export const resolveCostAmounts = (amountInput: string, rows: ShareRow[], mode: AmountMode): CostAmounts => {
     const entered = validCents(amountInput);
@@ -103,7 +124,16 @@ export const validateShares = (rows: ShareRow[], totalCents: number | null): Sha
             rowErrors.amount = "O valor deve ser maior que zero.";
         }
 
-        if (rowErrors.person || rowErrors.amount) errors[row.key] = rowErrors;
+        for (const refund of row.refunds) {
+            const refundCents = parseAmountCents(refund.amount);
+            if (refundCents === null) incomplete = true;
+            else if (Number.isNaN(refundCents) || refundCents <= 0) rowErrors.refunds = "Informe um valor válido em cada devolução.";
+        }
+        if (!rowErrors.refunds && cents !== null && !Number.isNaN(cents) && pendingCents(row) < 0) {
+            rowErrors.refunds = "As devoluções passam da parte da pessoa.";
+        }
+
+        if (rowErrors.person || rowErrors.amount || rowErrors.refunds) errors[row.key] = rowErrors;
     }
 
     const sharesCents = sumShareCents(rows);
@@ -125,8 +155,19 @@ export const toSharesPayload = (rows: ShareRow[]): CostShareInput[] =>
             ? { personId: row.person.id }
             : { personName: cleanCostDescriptionName(row.person.name) }),
         amount: fromCents(parseAmountCents(row.amount) ?? 0),
-        reimbursed: row.reimbursed
+        refunds: row.refunds.map(refund => ({
+            amount: fromCents(parseAmountCents(refund.amount) ?? 0),
+            refundDate: refund.date || null,
+            anticipated: refund.anticipated
+        }))
     }));
 
-export const pendingOf = (shares: CostShare[] = []): number =>
-    fromCents(shares.reduce((sum, share) => (share.reimbursed ? sum : sum + toCents(share.amount)), 0));
+const sumOf = (shares: CostShare[], field: "pendingAmount" | "anticipatedAmount") =>
+    fromCents(shares.reduce((sum, share) => sum + toCents(share[field]), 0));
+
+export const pendingOf = (shares: CostShare[] = []): number => sumOf(shares, "pendingAmount");
+
+export const anticipatedOf = (shares: CostShare[] = []): number => sumOf(shares, "anticipatedAmount");
+
+export const unpaidOf = (cost: Pick<Cost, "amount" | "paid" | "shares">): number =>
+    cost.paid ? 0 : Math.max(fromCents(toCents(cost.amount ?? 0) - toCents(anticipatedOf(cost.shares))), 0);

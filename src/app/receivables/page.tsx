@@ -30,7 +30,7 @@ export default function ReceivablesPage() {
                                 <CircleDollarSign className="w-6 h-6 text-amber-500" /> A Receber
                             </h1>
                             <p className="text-sm text-slate-600 dark:text-slate-400">
-                                Quanto cada pessoa te deve dos gastos divididos no mês. Marque quando ela devolver.
+                                Quanto cada pessoa te deve dos gastos divididos no mês. Registre cada devolução, mesmo que seja só uma parte.
                             </p>
                         </div>
                         <CostSharePersonManagerDialog />

@@ -1,48 +1,52 @@
-import { useState, useEffect, useCallback } from "react";
-import { getCosts, deleteCost, updateCost } from "@/services/cost";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { getCosts, deleteCost, deleteInstallmentsFrom, updateCost } from "@/services/cost";
 import { Cost, UpdateCostInput } from "@/types/cost";
 import { MoneySummary } from "@/types/money-summary";
-import { useLatestRequest } from "@/lib/latest-request";
-import { useDataInvalidation } from "@/lib/data-invalidation";
-import { getApiErrorStatus } from "@/utils/error-handler";
+import { fetchOr, getQueryClient } from "@/lib/query-client";
+import { queryKeys } from "@/lib/query-keys";
 import { pendingOf } from "@/utils/cost-share-utils";
+import { runUndoable } from "@/lib/undoable";
+import { invalidateData } from "@/lib/data-invalidation";
+
+const EMPTY: Cost[] = [];
 
 export function useCosts(year: number, month: number) {
-    const [costs, setCosts] = useState<Cost[]>([]);
-    const [loading, setLoading] = useState(false);
-    const startRequest = useLatestRequest();
+    const queryKey = queryKeys.costs(year, month);
+    const query = useQuery({
+        queryKey,
+        queryFn: () => fetchOr<Cost[]>([], () => getCosts(year, month, { skipErrorToast: true })),
+        placeholderData: keepPreviousData
+    });
 
-    const fetchCosts = useCallback(async () => {
-        const isCurrent = startRequest();
-        setLoading(true);
-        try {
-            const data = await getCosts(year, month);
-            if (isCurrent()) setCosts(data);
-        } finally {
-            if (isCurrent()) setLoading(false);
-        }
-    }, [year, month, startRequest]);
-
-    useEffect(() => {
-        fetchCosts();
-    }, [fetchCosts]);
-
-    const silentRefresh = useCallback(async () => {
-        const isCurrent = startRequest();
-        try {
-            const data = await getCosts(year, month, { skipErrorToast: true });
-            if (isCurrent()) setCosts(data);
-        } catch (error) {
-            if (isCurrent() && getApiErrorStatus(error) === 404) setCosts([]);
-        }
-    }, [year, month, startRequest]);
-
-    useDataInvalidation("costs", silentRefresh);
+    const setCosts = (update: (costs: Cost[]) => Cost[]) =>
+        getQueryClient().setQueryData<Cost[]>(queryKey, (costs = []) => update(costs));
 
     const remove = async (id: number, onUpdate: (s: MoneySummary) => void) => {
         const response = await deleteCost(id);
-        setCosts((prev) => prev.filter((c) => c.id !== id));
+        setCosts(costs => costs.filter(c => c.id !== id));
         onUpdate(response.moneySummary);
+    };
+
+    const removeWithUndo = (cost: Cost, onUpdate: (s: MoneySummary) => void, onDeleted?: () => void, withFollowing = false) => {
+        const index = (getQueryClient().getQueryData<Cost[]>(queryKey) ?? []).findIndex(c => c.id === cost.id);
+        setCosts(costs => costs.filter(c => c.id !== cost.id));
+        runUndoable({
+            message: withFollowing ? "Parcelas excluídas" : "Gasto excluído",
+            description: withFollowing ? `${cost.description}: esta e as próximas não pagas` : cost.description,
+            commit: async () => {
+                const response = withFollowing ? await deleteInstallmentsFrom(cost.id) : await deleteCost(cost.id);
+                onUpdate(response.moneySummary);
+                if (withFollowing) invalidateData("costs", "financial-balance", "periods");
+                else invalidateData("costs");
+                onDeleted?.();
+            },
+            undo: () => setCosts(costs => {
+                if (costs.some(c => c.id === cost.id)) return costs;
+                const next = [...costs];
+                next.splice(index < 0 ? next.length : Math.min(index, next.length), 0, cost);
+                return next;
+            })
+        });
     };
 
     const edit = async (id: number, data: UpdateCostInput, onUpdate: (s: MoneySummary) => void) => {
@@ -54,13 +58,13 @@ export function useCosts(year: number, month: number) {
             referenceMonth: month,
             pendingReimbursement: updated.pendingReimbursement ?? pendingOf(updated.shares)
         };
-        setCosts((prev) => prev.map((c) => (c.id === id ? cost : c)));
+        setCosts(costs => costs.map(c => (c.id === id ? cost : c)));
         onUpdate(moneySummary);
     };
 
     const toggle = async (cost: Cost, field: "paid" | "recurrent", onUpdate: (s: MoneySummary) => void) => {
         const next = !cost[field];
-        setCosts((prev) => prev.map((c) => (c.id === cost.id ? { ...c, [field]: next } : c)));
+        setCosts(costs => costs.map(c => (c.id === cost.id ? { ...c, [field]: next } : c)));
         try {
             await edit(cost.id, {
                 costDescriptionId: cost.costDescriptionId,
@@ -73,10 +77,14 @@ export function useCosts(year: number, month: number) {
                 shares: null,
             }, onUpdate);
         } catch (error) {
-            setCosts((prev) => prev.map((c) => (c.id === cost.id ? { ...c, [field]: cost[field] } : c)));
+            setCosts(costs => costs.map(c => (c.id === cost.id ? { ...c, [field]: cost[field] } : c)));
             throw error;
         }
     };
 
-    return { costs, loading, remove, edit, toggle, refresh: fetchCosts };
+    const refresh = async () => {
+        await query.refetch();
+    };
+
+    return { costs: query.data ?? EMPTY, loading: query.isFetching, remove, removeWithUndo, edit, toggle, refresh };
 }

@@ -1,8 +1,8 @@
-import { ReactNode, useEffect, useState } from "react";
+import { ReactNode } from "react";
 import { CalendarClock, ChevronDown, CheckCircle2, FolderTree, Loader2, Plus, Receipt, Repeat, Settings2, Tags, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/shadcn/ui/dropdown-menu";
-import { useCreateCost } from "@/hooks/use-create-cost";
+import { capitalize, useCreateCostForm } from "@/hooks/use-create-cost-form";
 import { MoneySummary } from "@/types/money-summary";
 import { Button } from "@/shadcn/ui/button";
 import { Input } from "@/shadcn/ui/input";
@@ -11,31 +11,13 @@ import { Checkbox } from "@/shadcn/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shadcn/ui/select";
 import { ImportRecurrentModal } from "./ImportRecurrentModal";
 import { FieldError } from "@/components/forms/FieldError";
-import { handleFormApiError } from "@/utils/error-handler";
-import { getAmountError, getPercentageError, parseDecimal } from "@/utils/form-utils";
 import { CostDescriptionCombobox } from "@/components/forms/CostDescriptionCombobox";
 import { CostDescriptionManagerDialog } from "@/components/costs/CostDescriptionManagerDialog";
-import { refreshCostDescriptions, useCostDescriptions } from "@/hooks/use-cost-descriptions";
-import { refreshCostCategories } from "@/hooks/use-cost-categories";
 import { CostCategoryCombobox } from "@/components/forms/CostCategoryCombobox";
 import { CostCategoryManagerDialog } from "@/components/costs/CostCategoryManagerDialog";
-import { CostCategorySelection } from "@/types/cost-category";
-import { categorySelectionOf, EMPTY_COST_CATEGORY, toCostCategoryPayload } from "@/utils/cost-category-utils";
-import { CostDescriptionSelection } from "@/types/cost-description";
-import { EMPTY_COST_DESCRIPTION, findEquivalentCostDescription, toCostDescriptionPayload } from "@/utils/cost-description-utils";
 import { CostSharesSection } from "@/components/costs/CostSharesSection";
-import { useCostSharesForm } from "@/hooks/use-cost-shares-form";
-import { refreshCostSharePeople } from "@/hooks/use-cost-share-people";
 import { CostSharePersonManagerDialog } from "@/components/costs/CostSharePersonManagerDialog";
-import { resolveCostAmounts, toSharesPayload, validateShares } from "@/utils/cost-share-utils";
-import { formatBRL, fromCents } from "@/utils/currency-utils";
 import { nextMonthOf, shortMonthYearLabel, toIsoDate } from "@/utils/date-utils";
-
-const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
-
-type CostField = "description" | "amount" | "percentage" | "referenceMonth" | "referenceYear" | "shares";
-const COST_FIELDS: readonly CostField[] = ["description", "amount", "percentage", "referenceMonth", "referenceYear", "shares"];
-const COST_FIELD_ALIASES: Partial<Record<string, CostField>> = { costDescriptionId: "description" };
 
 type Props = {
     year: number;
@@ -46,145 +28,7 @@ type Props = {
 const labelRow = "flex h-7 items-center";
 
 export function CreateCostSection({ year, month, onSummaryUpdate }: Props) {
-    const { execute, loading } = useCreateCost();
-    const { items: descriptions } = useCostDescriptions();
-    const shares = useCostSharesForm();
-
-    const currentYear = new Date().getFullYear();
-    const baseYears = Array.from({ length: 11 }, (_, i) => currentYear - 1 + i);
-    const years = baseYears.includes(year) ? baseYears : [...baseYears, year].sort((a, b) => a - b);
-    const months = Array.from({ length: 12 }, (_, i) => ({
-        value: i + 1,
-        label: new Date(0, i).toLocaleString("pt-BR", { month: "long" }),
-    }));
-
-    const [form, setForm] = useState({
-        referenceMonth: month,
-        referenceYear: year,
-        description: EMPTY_COST_DESCRIPTION as CostDescriptionSelection,
-        category: EMPTY_COST_CATEGORY as CostCategorySelection,
-        amount: "" as string | number,
-        recurrent: false,
-        paid: false,
-        paymentDate: "",
-        calculationType: "FIXED" as "FIXED" | "PERCENTAGE",
-        percentage: "" as string | number,
-    });
-
-    useEffect(() => {
-        setForm(prev => ({ ...prev, referenceMonth: month, referenceYear: year }));
-    }, [year, month]);
-
-    const [manager, setManager] = useState<"categories" | "descriptions" | "people" | null>(null);
-    const [apiErrors, setApiErrors] = useState<Partial<Record<CostField, string>>>({});
-
-    const isPercentage = form.calculationType === "PERCENTAGE";
-    const percentageError = isPercentage ? getPercentageError(form.percentage.toString()) : undefined;
-    const amountError = isPercentage ? undefined : getAmountError(String(form.amount));
-    const valueError = isPercentage ? (percentageError ?? apiErrors.percentage) : (amountError ?? apiErrors.amount);
-    const ownMode = !isPercentage && shares.mode === "OWN";
-    const amounts = resolveCostAmounts(isPercentage ? "" : String(form.amount), shares.rows, ownMode ? "OWN" : "TOTAL");
-    const sharesValidation = validateShares(shares.rows, amounts.totalCents);
-
-    const handleDescriptionChange = (description: CostDescriptionSelection) => {
-        const known = description.id !== null
-            ? descriptions.find(item => item.id === description.id)
-            : findEquivalentCostDescription(descriptions, description.name);
-        setForm(prev => ({
-            ...prev,
-            description,
-            category: known ? categorySelectionOf(known.costCategoryId, known.costCategoryName) : prev.category
-        }));
-        setApiErrors(prev => ({ ...prev, description: undefined }));
-    };
-
-    const handleValueChange = (val: string) => {
-        const cleanVal = val.replace(/[^0-9.,]/g, '');
-        setApiErrors(prev => ({ ...prev, amount: undefined, percentage: undefined }));
-        if (isPercentage) {
-            setForm({ ...form, percentage: cleanVal, amount: "" });
-        } else {
-            setForm({ ...form, amount: cleanVal, percentage: "" });
-        }
-    };
-
-    async function handleSubmit() {
-        if (percentageError || amountError || !sharesValidation.valid) return;
-        setApiErrors({});
-
-        let response;
-        try {
-            response = await execute({
-                referenceMonth: form.referenceMonth,
-                referenceYear: form.referenceYear,
-                ...toCostDescriptionPayload(form.description),
-                ...toCostCategoryPayload(form.category),
-                recurrent: form.recurrent,
-                paid: form.paid,
-                paymentDate: form.paymentDate || null,
-                calculationType: form.calculationType,
-                percentage: isPercentage ? parseDecimal(form.percentage.toString()) ?? 0 : 0,
-                amount: !isPercentage ? fromCents(amounts.totalCents ?? 0) : 0,
-                ...(shares.rows.length > 0 ? { shares: toSharesPayload(shares.rows) } : {}),
-            });
-        } catch (error) {
-            handleFormApiError(error, COST_FIELDS, setApiErrors, COST_FIELD_ALIASES);
-            return;
-        }
-
-        refreshCostDescriptions();
-        refreshCostCategories();
-        if (shares.rows.length > 0) refreshCostSharePeople();
-
-        if (form.referenceMonth === month && form.referenceYear === year) {
-            onSummaryUpdate(response.moneySummary);
-        }
-
-        clearForm();
-    }
-
-    const canSubmit = !loading
-        && !!form.description.name.trim()
-        && !!(isPercentage ? form.percentage : form.amount)
-        && !percentageError
-        && !amountError
-        && sharesValidation.valid;
-
-    const monthLabel = capitalize(months[form.referenceMonth - 1]?.label ?? "");
-    const otherPeriod = form.referenceMonth !== month || form.referenceYear !== year;
-    const hasDraft = !!form.description.name.trim() || !!form.amount || !!form.percentage || !!form.category.name.trim()
-        || form.recurrent || form.paid || !!form.paymentDate || shares.rows.length > 0;
-
-    const summary = (() => {
-        if (isPercentage) {
-            return form.percentage ? `${form.percentage}% da renda de ${monthLabel.toLowerCase()}` : null;
-        }
-        if (amounts.totalCents === null || amounts.totalCents === 0) return null;
-        if (shares.rows.length === 0) return `Total ${formatBRL(fromCents(amounts.totalCents))}`;
-        return `Total ${formatBRL(fromCents(amounts.totalCents))} · sua parte ${formatBRL(fromCents(amounts.ownCents ?? 0))}`;
-    })();
-
-    const clearForm = () => {
-        setForm(prev => ({
-            ...prev,
-            description: EMPTY_COST_DESCRIPTION,
-            category: EMPTY_COST_CATEGORY,
-            amount: "",
-            percentage: "",
-            recurrent: false,
-            paid: false,
-            paymentDate: "",
-        }));
-        setApiErrors({});
-        shares.reset();
-    };
-
-    const changeType = (calculationType: "FIXED" | "PERCENTAGE") => {
-        if (calculationType === form.calculationType) return;
-        setForm(prev => ({ ...prev, calculationType, amount: "", percentage: "" }));
-        setApiErrors(prev => ({ ...prev, amount: undefined, percentage: undefined }));
-        shares.setMode("TOTAL");
-    };
+    const { amounts, apiErrors, canSubmit, changeType, clearForm, form, handleDescriptionChange, handleSubmit, handleValueChange, hasDraft, installments, installmentsError, isPercentage, loading, manager, monthLabel, months, otherPeriod, ownMode, setForm, setManager, shares, sharesValidation, summary, valueError, years } = useCreateCostForm({ year, month, onSummaryUpdate });
 
     return (
         <section className="w-full bg-page">
@@ -288,10 +132,10 @@ export function CreateCostSection({ year, month, onSummaryUpdate }: Props) {
                                 </div>
                             </div>
 
-                            <div className="space-y-1.5 lg:col-span-4">
+                            <div className="space-y-1.5 lg:col-span-5">
                                 <div className={cn(labelRow, "justify-between gap-3")}>
                                     <Label htmlFor="cost-value">
-                                        {isPercentage ? "Percentual da renda" : ownMode ? "Sua parte" : "Valor"}
+                                        {isPercentage ? "Percentual da renda" : ownMode ? "Sua parte" : installments !== 1 ? "Valor da parcela" : "Valor"}
                                     </Label>
                                     <div className="inline-flex rounded-md border p-0.5" role="radiogroup" aria-label="Tipo de valor">
                                         {(["FIXED", "PERCENTAGE"] as const).map((type) => (
@@ -335,8 +179,28 @@ export function CreateCostSection({ year, month, onSummaryUpdate }: Props) {
                                     </p>}
                             </div>
 
+                            <div className="space-y-1.5 lg:col-span-2">
+                                <div className={labelRow}><Label htmlFor="installments">Parcelas</Label></div>
+                                <Input
+                                    id="installments"
+                                    inputMode="numeric"
+                                    placeholder="À vista"
+                                    maxLength={3}
+                                    disabled={isPercentage || form.recurrent}
+                                    value={isPercentage || form.recurrent ? "" : form.installments}
+                                    onChange={(e) => setForm(prev => ({ ...prev, installments: e.target.value.replace(/[^0-9]/g, "") }))}
+                                    aria-invalid={!!installmentsError || undefined}
+                                    className="tabular-nums"
+                                />
+                                {installmentsError
+                                    ? <FieldError message={installmentsError} />
+                                    : <p className="text-xs text-muted-foreground">
+                                        {isPercentage ? "Só para valor fixo." : form.recurrent ? "Não vale para recorrente." : "Ex.: 10 cria 10 meses."}
+                                    </p>}
+                            </div>
+
                             <PaymentDateField
-                                className="lg:col-span-3"
+                                className="lg:col-span-5"
                                 value={form.paymentDate}
                                 referenceYear={form.referenceYear}
                                 referenceMonth={form.referenceMonth}
@@ -345,7 +209,7 @@ export function CreateCostSection({ year, month, onSummaryUpdate }: Props) {
 
                             <OptionField
                                 id="recurrent"
-                                className="lg:col-span-3"
+                                className="lg:col-span-6"
                                 icon={<Repeat className="h-4 w-4" />}
                                 title="Recorrente"
                                 text="Repetir nos próximos meses"
@@ -356,11 +220,11 @@ export function CreateCostSection({ year, month, onSummaryUpdate }: Props) {
 
                             <OptionField
                                 id="paid"
-                                className="lg:col-span-2"
+                                className="lg:col-span-6"
                                 icon={<CheckCircle2 className="h-4 w-4" />}
                                 title="Pagamento"
                                 text="Já está pago"
-                                hint="Quitado neste mês."
+                                hint={installments !== null && installments > 1 ? "Só a 1ª parcela." : "Quitado neste mês."}
                                 checked={form.paid}
                                 onChange={(paid) => setForm(prev => ({ ...prev, paid }))}
                             />

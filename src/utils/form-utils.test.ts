@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { getAmountError, getPercentageError, parseDecimal } from "@/utils/form-utils";
-import { resolveCostAmounts, validateShares } from "@/utils/cost-share-utils";
+import { pendingCents, RefundRow, resolveCostAmounts, toSharesPayload, unpaidOf, validateShares } from "@/utils/cost-share-utils";
 import { validatePasswordForm } from "@/utils/password-form";
 
 describe("parseDecimal", () => {
@@ -29,7 +29,7 @@ describe("porcentagem", () => {
 });
 
 describe("divisão de gastos", () => {
-    const share = (name: string, amount: string) => ({ key: name, person: { id: null, name }, amount, reimbursed: false });
+    const share = (name: string, amount: string) => ({ key: name, person: { id: null, name }, amount, refunds: [] as RefundRow[] });
 
     it("soma a parte do usuário com a das outras pessoas", () => {
         expect(resolveCostAmounts("1.000,00", [share("Maria", "250,50")], "OWN")).toEqual({ totalCents: 125050, sharesCents: 25050, ownCents: 100000 });
@@ -39,6 +39,31 @@ describe("divisão de gastos", () => {
         expect(validateShares([share("Maria", "20")], 1000).valid).toBe(false);
         expect(validateShares([share("José", "1"), share("jose", "1")], 1000).valid).toBe(false);
         expect(validateShares([share("Maria", "10")], 1000).valid).toBe(true);
+    });
+});
+
+describe("devoluções parciais", () => {
+    const refund = (amount: string, anticipated = false): RefundRow => ({ key: amount, amount, date: "2026-12-23", anticipated });
+    const row = (amount: string, refunds: RefundRow[]) => ({ key: "a", person: { id: 1, name: "João" }, amount, refunds });
+
+    it("mantém o que já foi devolvido quando a dívida aumenta", () => {
+        expect(pendingCents(row("280", [refund("200")]))).toBe(8000);
+        expect(toSharesPayload([row("280", [refund("200", true)])])).toEqual([
+            { personId: 1, amount: 280, refunds: [{ amount: 200, refundDate: "2026-12-23", anticipated: true }] }
+        ]);
+    });
+
+    it("recusa devolução maior que a parte da pessoa, zerada ou sem valor", () => {
+        expect(validateShares([row("100", [refund("60"), refund("50")])], 100000).rows.a.refunds).toBeDefined();
+        expect(validateShares([row("100", [refund("0")])], 100000).valid).toBe(false);
+        expect(validateShares([row("100", [refund("")])], 100000).incomplete).toBe(true);
+        expect(validateShares([row("100", [refund("60"), refund("40")])], 100000).valid).toBe(true);
+    });
+
+    it("abate da fatura só o que foi antecipado", () => {
+        const share = { id: 1, costId: 1, personId: 1, personName: "João", amount: 280, refundedAmount: 230, pendingAmount: 50, anticipatedAmount: 200, reimbursed: false, refunds: [] };
+        expect(unpaidOf({ amount: 1080, paid: false, shares: [share] })).toBe(880);
+        expect(unpaidOf({ amount: 1080, paid: true, shares: [share] })).toBe(0);
     });
 });
 

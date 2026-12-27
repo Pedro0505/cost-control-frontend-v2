@@ -2,10 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { costShareService } from "@/services/cost-share";
-import { Receivables } from "@/types/cost-share";
+import { CostShareRefundInput, Receivables } from "@/types/cost-share";
 import { invalidateData, useDataInvalidation } from "@/lib/data-invalidation";
 import { getApiErrorStatus, handleApiError } from "@/utils/error-handler";
-import { fromCents, toCents } from "@/utils/currency-utils";
 
 const emptyReceivables = (year: number, month: number): Receivables => ({
     year,
@@ -18,36 +17,10 @@ const emptyReceivables = (year: number, month: number): Receivables => ({
     people: []
 });
 
-const applyReimbursed = (data: Receivables, shareId: number, reimbursed: boolean): Receivables => {
-    let reimbursedDelta = 0;
-
-    const people = data.people.map(person => {
-        const target = person.items.find(item => item.shareId === shareId);
-        if (!target || target.reimbursed === reimbursed) return person;
-
-        const delta = reimbursed ? toCents(target.amount) : -toCents(target.amount);
-        reimbursedDelta += delta;
-
-        return {
-            ...person,
-            reimbursed: fromCents(toCents(person.reimbursed) + delta),
-            pending: fromCents(toCents(person.pending) - delta),
-            items: person.items.map(item => (item.shareId === shareId ? { ...item, reimbursed } : item))
-        };
-    });
-
-    return {
-        ...data,
-        people,
-        totalReimbursed: fromCents(toCents(data.totalReimbursed) + reimbursedDelta),
-        totalPending: fromCents(toCents(data.totalPending) - reimbursedDelta)
-    };
-};
-
 export function useReceivables(year: number, month: number) {
     const [data, setData] = useState<Receivables | null>(null);
     const [loading, setLoading] = useState(true);
-    const [toggling, setToggling] = useState<Set<number>>(new Set());
+    const [removing, setRemoving] = useState<Set<number>>(new Set());
     const periodRef = useRef(`${year}-${month}`);
 
     useEffect(() => {
@@ -85,21 +58,25 @@ export function useReceivables(year: number, month: number) {
 
     useDataInvalidation("costs", refresh);
 
-    const setReimbursed = useCallback(async (shareId: number, reimbursed: boolean) => {
-        setToggling(prev => new Set(prev).add(shareId));
+    const addRefund = useCallback(async (shareId: number, input: CostShareRefundInput) => {
+        await costShareService.addRefund(shareId, input);
+        invalidateData("costs", "financial-balance");
+    }, []);
+
+    const removeRefund = useCallback(async (refundId: number) => {
+        setRemoving(prev => new Set(prev).add(refundId));
         try {
-            const updated = await costShareService.setReimbursed(shareId, reimbursed);
-            setData(prev => (prev ? applyReimbursed(prev, shareId, updated.reimbursed) : prev));
-            invalidateData("financial-balance");
+            await costShareService.removeRefund(refundId);
+            invalidateData("costs", "financial-balance");
         } catch {
         } finally {
-            setToggling(prev => {
+            setRemoving(prev => {
                 const next = new Set(prev);
-                next.delete(shareId);
+                next.delete(refundId);
                 return next;
             });
         }
     }, []);
 
-    return { data, loading, toggling, refresh, setReimbursed };
+    return { data, loading, removing, refresh, addRefund, removeRefund };
 }

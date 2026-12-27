@@ -1,45 +1,26 @@
-import { useCallback, useEffect, useState } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { getCostsByPayment, updateCost } from "@/services/cost";
 import { Cost } from "@/types/cost";
-import { useLatestRequest } from "@/lib/latest-request";
-import { invalidateData, useDataInvalidation } from "@/lib/data-invalidation";
-import { getApiErrorStatus } from "@/utils/error-handler";
+import { invalidateData } from "@/lib/data-invalidation";
+import { fetchOr, getQueryClient } from "@/lib/query-client";
+import { queryKeys } from "@/lib/query-keys";
+
+const EMPTY: Cost[] = [];
 
 export function useCostsByPayment(year: number, month: number) {
-    const [costs, setCosts] = useState<Cost[]>([]);
-    const [loading, setLoading] = useState(false);
-    const startRequest = useLatestRequest();
+    const queryKey = queryKeys.costsByPayment(year, month);
+    const query = useQuery({
+        queryKey,
+        queryFn: () => fetchOr<Cost[]>([], () => getCostsByPayment(year, month, { skipErrorToast: true })),
+        placeholderData: keepPreviousData
+    });
 
-    const fetchCosts = useCallback(async () => {
-        const isCurrent = startRequest();
-        setLoading(true);
-        try {
-            const data = await getCostsByPayment(year, month);
-            if (isCurrent()) setCosts(data);
-        } finally {
-            if (isCurrent()) setLoading(false);
-        }
-    }, [year, month, startRequest]);
-
-    useEffect(() => {
-        fetchCosts();
-    }, [fetchCosts]);
-
-    const silentRefresh = useCallback(async () => {
-        const isCurrent = startRequest();
-        try {
-            const data = await getCostsByPayment(year, month, { skipErrorToast: true });
-            if (isCurrent()) setCosts(data);
-        } catch (error) {
-            if (isCurrent() && getApiErrorStatus(error) === 404) setCosts([]);
-        }
-    }, [year, month, startRequest]);
-
-    useDataInvalidation("costs", silentRefresh);
+    const setPaid = (id: number, paid: boolean) =>
+        getQueryClient().setQueryData<Cost[]>(queryKey, (costs = []) => costs.map(c => (c.id === id ? { ...c, paid } : c)));
 
     const togglePaid = async (cost: Cost) => {
         const paid = !cost.paid;
-        setCosts(prev => prev.map(c => (c.id === cost.id ? { ...c, paid } : c)));
+        setPaid(cost.id, paid);
         try {
             await updateCost(cost.id, {
                 costDescriptionId: cost.costDescriptionId,
@@ -52,11 +33,15 @@ export function useCostsByPayment(year: number, month: number) {
                 shares: null,
             });
         } catch (error) {
-            setCosts(prev => prev.map(c => (c.id === cost.id ? { ...c, paid: cost.paid } : c)));
+            setPaid(cost.id, cost.paid);
             throw error;
         }
         invalidateData("costs", "financial-balance");
     };
 
-    return { costs, loading, togglePaid, refresh: fetchCosts };
+    const refresh = async () => {
+        await query.refetch();
+    };
+
+    return { costs: query.data ?? EMPTY, loading: query.isFetching, togglePaid, refresh };
 }

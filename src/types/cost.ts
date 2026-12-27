@@ -15,6 +15,8 @@ export interface Cost {
     paymentDate: string | null;
     referenceYear: number;
     referenceMonth: number;
+    installmentNumber?: number | null;
+    installmentCount?: number | null;
     sharedAmount: number;
     ownAmount: number;
     pendingReimbursement: number;
@@ -57,6 +59,7 @@ export interface CreateCostInput extends CostDescriptionReference, CostCategoryR
     percentage: number;
     amount: number;
     shares?: CostShareInput[];
+    installments?: number;
 }
 
 export interface CreateCostResponse {

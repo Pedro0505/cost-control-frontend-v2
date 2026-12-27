@@ -41,7 +41,12 @@ export function CostSharesIndicator({ cost }: { cost: Cost }) {
                                 ? <CheckCircle2 className="h-4 w-4 shrink-0 text-green-600 dark:text-green-400" aria-label="Devolveu" />
                                 : <Clock className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" aria-label="Pendente" />}
                             <span className="flex-1 truncate">{share.personName}</span>
-                            <span className="font-medium">{formatBRL(share.amount)}</span>
+                            <span className="text-right">
+                                <span className="block font-medium">{formatBRL(share.amount)}</span>
+                                {!share.reimbursed && share.refundedAmount > 0 && (
+                                    <span className="block text-xs text-muted-foreground">falta {formatBRL(share.pendingAmount)}</span>
+                                )}
+                            </span>
                         </li>
                     ))}
                 </ul>

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { startNewSession } from "@/lib/session";
+import { resetQueryCache } from "@/lib/query-client";
 import { AuthCredentials, RegisterCredentials } from "@/types/auth";
 import { loginUser, logoutUser, registerUser } from "@/services/auth-service";
 
@@ -14,7 +14,7 @@ export function useAuth() {
         setLoading(true);
         try {
             await loginUser(credentials);
-            startNewSession();
+            resetQueryCache();
             router.push("/");
         } finally {
             setLoading(false);
@@ -33,7 +33,7 @@ export function useAuth() {
 
     const logout = async () => {
         await logoutUser().catch(() => undefined);
-        startNewSession();
+        resetQueryCache();
         router.push("/login");
     };
 

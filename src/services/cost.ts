@@ -32,6 +32,11 @@ export async function deleteCost(id: number): Promise<MutationCostResponse> {
     return data;
 }
 
+export async function deleteInstallmentsFrom(id: number): Promise<MutationCostResponse> {
+    const { data } = await api.delete<MutationCostResponse>("/cost/installments", { params: { id } });
+    return data;
+}
+
 export async function updateCost(id: number, input: UpdateCostInput): Promise<MutationCostResponse> {
     const { data } = await api.put<MutationCostResponse>(`/cost?id=${id}`, input);
     return data;

@@ -14,7 +14,8 @@ import {
     SyncIncome,
     SyncMonth,
     SyncPackage,
-    SyncPjWork
+    SyncPjWork,
+    SyncShareRefund
 } from "@/types/sync";
 import { normalizeCostDescriptionName } from "@/utils/cost-description-utils";
 import { formatBRL, toCents } from "@/utils/currency-utils";
@@ -50,6 +51,17 @@ const text = (value: unknown) => (value === null || value === undefined ? "" : S
 const asString = (value: unknown, fallback = "0") => (value === null || value === undefined ? fallback : String(value));
 
 const asNullableString = (value: unknown) => (value === null || value === undefined || value === "" ? null : String(value));
+
+const refundsOf = (share: Pick<SyncCostShare, "amount" | "reimbursed" | "refunds">): SyncShareRefund[] =>
+    share.refunds ?? (share.reimbursed ? [{ amount: share.amount, date: null, anticipated: false }] : []);
+
+const refundText = (refund: SyncShareRefund) =>
+    `${money(refund.amount)}${refund.date ? ` em ${formatDateString(refund.date)}` : ""}${refund.anticipated ? " (antecipado na fatura)" : ""}`;
+
+const sameRefunds = (a: SyncCostShare, b: SyncCostShare) => {
+    const keys = (share: SyncCostShare) => refundsOf(share).map(r => `${toCents(toNumber(r.amount))}|${r.date ?? ""}|${r.anticipated}`).sort().join(";");
+    return keys(a) === keys(b);
+};
 
 export function parseSyncPackage(raw: string): SyncPackage {
     let json: Record<string, unknown>;
@@ -119,9 +131,21 @@ export function parseSyncPackage(raw: string): SyncPackage {
                 shares: ((c.shares ?? []) as Record<string, unknown>[]).map(s => ({
                     person: text(s.person),
                     amount: asString(s.amount),
-                    reimbursed: Boolean(s.reimbursed)
+                    reimbursed: Boolean(s.reimbursed),
+                    refunds: refundsOf({
+                        amount: asString(s.amount),
+                        reimbursed: Boolean(s.reimbursed),
+                        refunds: Array.isArray(s.refunds)
+                            ? (s.refunds as Record<string, unknown>[]).map(r => ({
+                                amount: asString(r.amount),
+                                date: asNullableString(r.date),
+                                anticipated: Boolean(r.anticipated)
+                            }))
+                            : null
+                    })
                 })),
-                paymentDate: asNullableString(c.paymentDate)
+                paymentDate: asNullableString(c.paymentDate),
+                ...(c.installment ? { installment: c.installment as SyncCost["installment"] } : {})
             })),
             pjWorks: ((m.pjWorks ?? []) as Record<string, unknown>[]).map(w => ({
                 contractKey: text(w.contractKey),
@@ -188,7 +212,10 @@ function compareIncome(a: SyncIncome, b: SyncIncome): FieldChange[] {
 
 export const costKey = (cost: SyncCost) => `${normalizeName(cost.description)}|${cost.calculationType}`;
 
-const shareText = (share: SyncCostShare) => `${money(share.amount)}${share.reimbursed ? " (devolvido)" : ""}`;
+export const shareText = (share: SyncCostShare) => {
+    const refunds = refundsOf(share);
+    return `${money(share.amount)}${refunds.length > 0 ? `, devolveu ${refunds.map(refundText).join(" + ")}` : ""}`;
+};
 
 function compareShares(a: SyncCostShare[], b: SyncCostShare[]): FieldChange[] {
     const changes: FieldChange[] = [];
@@ -197,7 +224,7 @@ function compareShares(a: SyncCostShare[], b: SyncCostShare[]): FieldChange[] {
     before.forEach((share, key) => {
         const next = after.get(key);
         if (!next) changes.push({ label: `Divisão com ${share.person}`, from: shareText(share), to: "removida" });
-        else if (!sameMoney(share.amount, next.amount) || share.reimbursed !== next.reimbursed) {
+        else if (!sameMoney(share.amount, next.amount) || !sameRefunds(share, next)) {
             changes.push({ label: `Divisão com ${next.person}`, from: shareText(share), to: shareText(next) });
         }
     });

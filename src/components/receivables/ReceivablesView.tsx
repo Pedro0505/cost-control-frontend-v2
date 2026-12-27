@@ -1,8 +1,11 @@
 "use client";
 
+import { useState } from "react";
 import { CheckCircle2, CircleDollarSign, Clock, CreditCard, Loader2, UserIcon, Users } from "lucide-react";
 import { SummaryCard } from "@/components/summary/SummaryCards";
 import { ReceivablePersonCard } from "@/components/receivables/ReceivablePersonCard";
+import { RefundDialog } from "@/components/receivables/RefundDialog";
+import { ReceivableItem } from "@/types/cost-share";
 import { useReceivables } from "@/hooks/use-receivables";
 import { formatBRL } from "@/utils/currency-utils";
 
@@ -12,7 +15,8 @@ type Props = {
 };
 
 export function ReceivablesView({ year, month }: Props) {
-    const { data, loading, toggling, setReimbursed } = useReceivables(year, month);
+    const { data, loading, removing, addRefund, removeRefund } = useReceivables(year, month);
+    const [refunding, setRefunding] = useState<ReceivableItem | null>(null);
 
     if (loading || !data) {
         return (
@@ -46,12 +50,14 @@ export function ReceivablesView({ year, month }: Props) {
                         <ReceivablePersonCard
                             key={person.personId}
                             person={person}
-                            toggling={toggling}
-                            onToggle={setReimbursed}
+                            removing={removing}
+                            onRefund={setRefunding}
+                            onRemoveRefund={removeRefund}
                         />
                     ))}
                 </div>
             )}
+            <RefundDialog item={refunding} onClose={() => setRefunding(null)} onSubmit={addRefund} />
         </div>
     );
 }

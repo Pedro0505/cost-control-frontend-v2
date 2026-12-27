@@ -3,10 +3,13 @@
 import { useState } from "react";
 import { ArrowRightLeft, CalendarClock, CheckCircle2, Circle, Loader2, Tag, Wallet, Hourglass } from "lucide-react";
 import { useCostsByPayment } from "@/hooks/use-costs-by-payment";
+import { InstallmentBadge } from "@/components/costs/InstallmentBadge";
 import { Cost } from "@/types/cost";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shadcn/ui/table";
 import { SummaryCard } from "@/components/summary/SummaryCards";
+import { AnticipatedHint } from "@/components/costs/AnticipatedHint";
 import { CostSharesIndicator } from "@/components/costs/CostSharesIndicator";
+import { unpaidOf } from "@/utils/cost-share-utils";
 import { formatBRL } from "@/utils/currency-utils";
 import { formatDateString, shortMonthYearLabel } from "@/utils/date-utils";
 
@@ -32,7 +35,7 @@ export function PaymentViewSection({ year, month }: Props) {
     const isFromOtherMonth = (cost: Cost) => cost.referenceYear !== year || cost.referenceMonth !== month;
     const sorted = [...costs].sort(comparePayment);
     const total = sum(costs);
-    const paid = sum(costs.filter(cost => cost.paid));
+    const unpaid = costs.reduce((value, cost) => value + unpaidOf(cost), 0);
     const fromOtherMonths = costs.filter(isFromOtherMonth);
     const monthLabel = shortMonthYearLabel(year, month);
 
@@ -66,8 +69,8 @@ export function PaymentViewSection({ year, month }: Props) {
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                     <SummaryCard title="Total a pagar no mês" value={formatBRL(total)} color="blue" icon={<Wallet className="h-4 w-4" />}
                         hint={`${costs.length} ${costs.length === 1 ? "gasto" : "gastos"}`} />
-                    <SummaryCard title="Já pago" value={formatBRL(paid)} color="green" icon={<CheckCircle2 className="h-4 w-4" />} />
-                    <SummaryCard title="Falta pagar" value={formatBRL(total - paid)} color="orange" icon={<Hourglass className="h-4 w-4" />} />
+                    <SummaryCard title="Já pago" value={formatBRL(total - unpaid)} color="green" icon={<CheckCircle2 className="h-4 w-4" />} />
+                    <SummaryCard title="Falta pagar" value={formatBRL(unpaid)} color="orange" icon={<Hourglass className="h-4 w-4" />} />
                     <SummaryCard title="Vindo de outros meses" value={formatBRL(sum(fromOtherMonths))} color="violet" icon={<ArrowRightLeft className="h-4 w-4" />}
                         hint={`${fromOtherMonths.length} ${fromOtherMonths.length === 1 ? "gasto lançado" : "gastos lançados"} em outro mês`} />
                 </div>
@@ -107,7 +110,12 @@ export function PaymentViewSection({ year, month }: Props) {
                                                     </span>
                                                 ) : <span className="text-xs text-muted-foreground">Sem data</span>}
                                             </TableCell>
-                                            <TableCell className={`font-medium ${paidStyle}`}>{cost.description}</TableCell>
+                                            <TableCell className="font-medium">
+                                                <span className="inline-flex items-center gap-2">
+                                                    <span className={paidStyle}>{cost.description}</span>
+                                                    <InstallmentBadge cost={cost} />
+                                                </span>
+                                            </TableCell>
                                             <TableCell>
                                                 {cost.costCategoryName ? (
                                                     <span className="inline-flex max-w-[180px] items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
@@ -131,6 +139,7 @@ export function PaymentViewSection({ year, month }: Props) {
                                                             <span className="text-muted-foreground"> · sua parte {formatBRL(cost.ownAmount)}</span>
                                                         </span>
                                                         <CostSharesIndicator cost={cost} />
+                                                        <AnticipatedHint cost={cost} />
                                                     </div>
                                                 ) : formatBRL(cost.amount)}
                                             </TableCell>

@@ -1,5 +1,5 @@
 export const SYNC_FORMAT = "cost-control-sync";
-export const SYNC_VERSION = 2;
+export const SYNC_VERSION = 3;
 
 export type SyncSource = "web" | "app";
 export type SyncContractType = "PJ" | "CLT";
@@ -23,15 +23,28 @@ export interface SyncIncome {
     manualAmount: boolean | null;
 }
 
+export interface SyncShareRefund {
+    amount: string;
+    date: string | null;
+    anticipated: boolean;
+}
+
 export interface SyncCostShare {
     person: string;
     amount: string;
     reimbursed: boolean;
+    refunds?: SyncShareRefund[] | null;
 }
 
 export interface SyncCategory {
     name: string;
     descriptions: string[];
+}
+
+export interface SyncInstallment {
+    group: string;
+    number: number;
+    count: number;
 }
 
 export interface SyncCost {
@@ -44,6 +57,7 @@ export interface SyncCost {
     recurrent: boolean;
     shares: SyncCostShare[];
     paymentDate?: string | null;
+    installment?: SyncInstallment | null;
 }
 
 export interface SyncPjWork {
